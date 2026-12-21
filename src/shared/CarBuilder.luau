@@ -848,8 +848,9 @@ function CarBuilder.buildCar(carId: string, mods: any, spawnCF: CFrame, ownerNam
 	--    Kutu/pikselli gorunum yerine gercek puruzsuz 3D Roblox arac govdesi!
 	--    Not: ReplicatedStorage.PremadeCars icine "Weissach992GT3RS" vb. koyulursa otomatik onu kullanir!
 	-- =========================================================
+	-- SADECE ReplicatedStorage.PremadeCars icinde aracin kendi ID'siyle birebir eslesen model varsa onu kullan!
+	-- Boylece 16 aracin TAMAMI kendi ozgun Porsche govdesi, farlari, kanadi, egzozu ve oranlariyla FARKLI gorunur!
 	local premadeCarsFolder = ReplicatedStorage:FindFirstChild("PremadeCars")
-	local isFormulaChoice = (carDef.id == "Weissach918" or carDef.id == "CarreraV10GT")
 	local premadeTemplate: Instance? = nil
 	local templateKey = ""
 	if premadeCarsFolder then
@@ -857,12 +858,6 @@ function CarBuilder.buildCar(carId: string, mods: any, spawnCF: CFrame, ownerNam
 		if exact then
 			premadeTemplate = exact
 			templateKey = carDef.id
-		elseif isFormulaChoice and premadeCarsFolder:FindFirstChild("FormulaOne") then
-			premadeTemplate = premadeCarsFolder:FindFirstChild("FormulaOne")
-			templateKey = "FormulaOne"
-		elseif premadeCarsFolder:FindFirstChild("SilviaS15") then
-			premadeTemplate = premadeCarsFolder:FindFirstChild("SilviaS15")
-			templateKey = "SilviaS15"
 		end
 	end
 
