@@ -686,40 +686,38 @@ local function addLongRangeHeadlightRig(chassis: BasePart, visualFolder: Folder,
 	spot.Parent = node
 
 	-- Iki yana simetrik, asla titresmeyen yumusak uzun far isik konileri (~102 stud gorunur menzil)
-	if typeof(Instance.new) == "function" then
-		pcall(function()
-			for _, side in ipairs({ -1, 1 }) do
-				local a0 = Instance.new("Attachment")
-				a0.Name = "BeamStart_" .. (side == -1 and "L" or "R")
-				a0.Position = Vector3.new(side * 2.15, -0.55, -0.2)
-				a0.Parent = node
+	pcall(function()
+		for _, side in ipairs({ -1, 1 }) do
+			local a0 = Instance.new("Attachment")
+			a0.Name = "BeamStart_" .. (side == -1 and "L" or "R")
+			a0.Position = Vector3.new(side * 2.15, -0.55, -0.2)
+			a0.Parent = node
 
-				local a1 = Instance.new("Attachment")
-				a1.Name = "BeamEnd_" .. (side == -1 and "L" or "R")
-				a1.Position = Vector3.new(side * 5.2, -1.95, -96)
-				a1.Parent = node
+			local a1 = Instance.new("Attachment")
+			a1.Name = "BeamEnd_" .. (side == -1 and "L" or "R")
+			a1.Position = Vector3.new(side * 5.2, -1.95, -96)
+			a1.Parent = node
 
-				local beam = Instance.new("Beam")
-				beam.Name = "HeadlightCone"
-				beam.Attachment0 = a0
-				beam.Attachment1 = a1
-				beam.Color = ColorSequence.new(Color3.fromRGB(224, 240, 255), Color3.fromRGB(165, 212, 255))
-				beam.Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.72),
-					NumberSequenceKeypoint.new(0.45, 0.86),
-					NumberSequenceKeypoint.new(1, 1.0),
-				})
-				beam.Width0 = 1.0
-				beam.Width1 = 11.5
-				beam.FaceCamera = true
-				beam.LightEmission = 1.0
-				beam.LightInfluence = 0.0
-				beam.Enabled = true
-				beam:SetAttribute("IsHeadlightBeam", true)
-				beam.Parent = node
-			end
-		end)
-	end
+			local beam = Instance.new("Beam")
+			beam.Name = "HeadlightCone"
+			beam.Attachment0 = a0
+			beam.Attachment1 = a1
+			beam.Color = ColorSequence.new(Color3.fromRGB(224, 240, 255), Color3.fromRGB(165, 212, 255))
+			beam.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.72),
+				NumberSequenceKeypoint.new(0.45, 0.86),
+				NumberSequenceKeypoint.new(1, 1.0),
+			})
+			beam.Width0 = 1.0
+			beam.Width1 = 11.5
+			beam.FaceCamera = true
+			beam.LightEmission = 1.0
+			beam.LightInfluence = 0.0
+			beam.Enabled = true
+			beam:SetAttribute("IsHeadlightBeam", true)
+			beam.Parent = node
+		end
+	end)
 end
 
 -- 4 Tarafli Cift Rayli Neon Alt Aydinlatma Kiti (Gece yarisi icin sabit, yumusak ve canli!)
