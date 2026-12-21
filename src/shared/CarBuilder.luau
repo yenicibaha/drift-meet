@@ -658,46 +658,79 @@ local function addLongRangeHeadlightRig(chassis: BasePart, visualFolder: Folder,
 	if isPreview then
 		return
 	end
-	-- Temiz, sabit, sifir titresimli ve kirik Beam icermeyen cift burun SpotLight far sistemi!
+	-- Odakli fener tipi LED far sistemi (sabit, sifir titresimli, soguk beyaz LED huzme!)
 	local noseZ = -(bodySizeZ * 0.5)
 	for _, spec in ipairs({
-		{ name = "HeadlightLampL", x = -2.1, y = 0.62 },
-		{ name = "HeadlightLampR", x = 2.1, y = 0.62 },
+		{ name = "HeadlightLampL", x = -2.15, y = 0.62 },
+		{ name = "HeadlightLampR", x = 2.15, y = 0.62 },
 	}) do
 		local node = Instance.new("Part")
 		node.Name = spec.name
-		node.Size = Vector3.new(0.35, 0.35, 0.35)
-		node.Transparency = 1
+		node.Size = Vector3.new(0.42, 0.28, 0.16)
+		node.Color = Color3.fromRGB(224, 244, 255)
+		node.Material = Enum.Material.Neon
+		node.Transparency = 0.12
 		node.CanCollide = false
 		node.Massless = true
 		node.CastShadow = false
-		node.CFrame = chassis.CFrame * CFrame.new(spec.x, spec.y, noseZ + 0.08)
+		node.CFrame = chassis.CFrame * CFrame.new(spec.x, spec.y, noseZ + 0.02)
+		node:SetAttribute("IsHeadlight", true)
 		node:SetAttribute("IsHeadlightBeam", true)
 		node.Parent = visualFolder
 		weld(chassis, node)
 
+		-- Dar acili, guclu LED fener isigi (Angle = 46, Brightness = 3.4, Range = 60)
 		local spot = Instance.new("SpotLight")
 		spot.Name = "HeadlightBeam"
 		spot.Face = Enum.NormalId.Front
-		spot.Color = Color3.fromRGB(232, 244, 255)
-		spot.Brightness = 2.2
+		spot.Color = Color3.fromRGB(218, 240, 255)
+		spot.Brightness = 3.4
 		spot.Range = 60
-		spot.Angle = 66
+		spot.Angle = 46
 		spot.Shadows = false
 		spot.Enabled = true
 		spot.Parent = node
 	end
 end
 
--- 4 Tarafli Cift Rayli Neon Alt Aydinlatma Kiti (Gece yarisi icin sabit, yumusak ve canli!)
+-- Arka Kirmizi LED Stop Isigi Yayici (Frende parlak kirmizi olarak asfalti aydinlatir!)
+local function addRearBrakeLightRig(chassis: BasePart, visualFolder: Folder, bodySizeZ: number, yOffset: number, isPreview: boolean?)
+	if isPreview then
+		return
+	end
+	local node = Instance.new("Part")
+	node.Name = "RearBrakeEmitter"
+	node.Size = Vector3.new(0.3, 0.3, 0.3)
+	node.Transparency = 1
+	node.CanCollide = false
+	node.Massless = true
+	node.CastShadow = false
+	node.CFrame = chassis.CFrame * CFrame.new(0, yOffset, bodySizeZ * 0.50 + 0.12)
+	node:SetAttribute("IsBrakeLightEmitter", true)
+	node.Parent = visualFolder
+	weld(chassis, node)
+
+	local spot = Instance.new("SpotLight")
+	spot.Name = "BrakeSpotLight"
+	spot.Face = Enum.NormalId.Back
+	spot.Color = Color3.fromRGB(255, 28, 44)
+	spot.Brightness = 0.65
+	spot.Range = 22
+	spot.Angle = 115
+	spot.Shadows = false
+	spot.Enabled = true
+	spot.Parent = node
+end
+
+-- 4 Tarafli Neon LED Alt Aydinlatma Kiti (Parlak LED serit + yere yansiyan sabit renk havuzu!)
 local function addCarNeonKit(chassis: BasePart, visualFolder: Folder, bodySize: Vector3, yOffset: number, neonColor: Color3, isPreview: boolean?)
-	local w = math.max(4.4, bodySize.X * 0.78)
-	local l = math.max(9.0, bodySize.Z * 0.72)
+	local w = math.max(4.5, bodySize.X * 0.80)
+	local l = math.max(9.2, bodySize.Z * 0.74)
 	local bars = {
-		{ name = "UnderglowBar_L", size = Vector3.new(0.22, 0.14, l), off = Vector3.new(-w * 0.5, yOffset, 0) },
-		{ name = "UnderglowBar_R", size = Vector3.new(0.22, 0.14, l), off = Vector3.new(w * 0.5, yOffset, 0) },
-		{ name = "UnderglowBar_F", size = Vector3.new(w * 0.82, 0.14, 0.22), off = Vector3.new(0, yOffset, -l * 0.52) },
-		{ name = "UnderglowBar_B", size = Vector3.new(w * 0.82, 0.14, 0.22), off = Vector3.new(0, yOffset, l * 0.52) },
+		{ name = "UnderglowBar_L", size = Vector3.new(0.28, 0.16, l), off = Vector3.new(-w * 0.5, yOffset, 0) },
+		{ name = "UnderglowBar_R", size = Vector3.new(0.28, 0.16, l), off = Vector3.new(w * 0.5, yOffset, 0) },
+		{ name = "UnderglowBar_F", size = Vector3.new(w * 0.86, 0.16, 0.28), off = Vector3.new(0, yOffset, -l * 0.52) },
+		{ name = "UnderglowBar_B", size = Vector3.new(w * 0.86, 0.16, 0.28), off = Vector3.new(0, yOffset, l * 0.52) },
 	}
 	for _, b in ipairs(bars) do
 		local bar = makePart(b.name, b.size, chassis.CFrame * CFrame.new(b.off), neonColor, Enum.Material.Neon, visualFolder)
@@ -708,22 +741,32 @@ local function addCarNeonKit(chassis: BasePart, visualFolder: Folder, bodySize: 
 	if not isPreview then
 		local centerNode = Instance.new("Part")
 		centerNode.Name = "UnderglowLightNode"
-		centerNode.Size = Vector3.new(0.2, 0.2, 0.2)
+		centerNode.Size = Vector3.new(w * 0.72, 0.12, l * 0.72)
 		centerNode.Transparency = 1
 		centerNode.CanCollide = false
 		centerNode.Massless = true
 		centerNode.CastShadow = false
-		centerNode.CFrame = chassis.CFrame * CFrame.new(0, yOffset - 0.15, 0)
+		centerNode.CFrame = chassis.CFrame * CFrame.new(0, yOffset - 0.12, 0)
 		centerNode.Parent = visualFolder
 		weld(chassis, centerNode)
 
 		local pl = Instance.new("PointLight")
 		pl.Name = "UnderglowLight"
 		pl.Color = neonColor
-		pl.Brightness = 1.25
-		pl.Range = 18
+		pl.Brightness = 1.65
+		pl.Range = 20
 		pl.Shadows = false
 		pl.Parent = centerNode
+
+		local sl = Instance.new("SurfaceLight")
+		sl.Name = "UnderglowSurfaceLight"
+		sl.Face = Enum.NormalId.Bottom
+		sl.Color = neonColor
+		sl.Brightness = 2.6
+		sl.Range = 12
+		sl.Angle = 155
+		sl.Shadows = false
+		sl.Parent = centerNode
 	end
 end
 
@@ -1830,8 +1873,9 @@ function CarBuilder.buildCar(carId: string, mods: any, spawnCF: CFrame, ownerNam
 	end
 	end -- end if not usePremadeMesh
 
-	-- 2x+ Uzun Menzilli Far Projeksiyon Isik Sistemi (Hem hazir MeshPart hem yedek govdelerde aktif!)
+	-- Odakli LED Fener Far + Arka Kirmizi LED Stop Isigi (Hem hazir MeshPart hem yedek govdelerde aktif!)
 	addLongRangeHeadlightRig(chassis, visualFolder, bodySize.Z, isPreview)
+	addRearBrakeLightRig(chassis, visualFolder, bodySize.Z, bodyY + 0.18, isPreview)
 
 	-- Surucu Koltugu + ProximityPrompt + 3D Yuzey-Uyumlu NFS Drift Constraint'leri + Sesler
 	if not isPreview then

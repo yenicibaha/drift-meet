@@ -152,7 +152,7 @@ local function buildTrackNeonArch(pos: Vector3, fwdDir: Vector3, rightDir: Vecto
 	pl.Parent = glowBar
 end
 
--- Pist Boyunca Performans Dostu Neon Kenar Raylari ve Isaret Direkleri (PointLight yok -> FPS dostu!)
+-- Pist Boyunca KESINTISIZ Cift Renkli Neon Serit Raylari ve Isaret Direkleri (PointLight yok -> FPS dostu!)
 local function buildTrackNeonGuides(nodes: { RoadNetwork.SplineNode }, clonedTrack: Instance, accentColor: Color3, parent: Instance)
 	local secondaryColor = (accentColor.G > 0.6 and accentColor.B > 0.6)
 		and Color3.fromRGB(255, 42, 128)
@@ -161,10 +161,14 @@ local function buildTrackNeonGuides(nodes: { RoadNetwork.SplineNode }, clonedTra
 	if total < 4 then
 		return
 	end
-	local step = math.max(1, math.floor(total / 52))
-	local stationIdx = 0
+	local step = math.max(1, math.floor(total / 72))
+	local leftPts: { Vector3 } = {}
+	local rightPts: { Vector3 } = {}
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { clonedTrack }
+
 	for i = 1, total, step do
-		stationIdx += 1
 		local nd = nodes[i]
 		local fwd = Vector3.new(nd.tangent.X, 0, nd.tangent.Z)
 		if fwd.Magnitude < 0.05 then
@@ -172,33 +176,54 @@ local function buildTrackNeonGuides(nodes: { RoadNetwork.SplineNode }, clonedTra
 		end
 		fwd = fwd.Unit
 		local right = fwd:Cross(Vector3.new(0, 1, 0)).Unit
-		local edgeOff = math.clamp((nd.halfWidth or 32) * 0.84, 22, 34)
+		local edgeOff = math.clamp((nd.halfWidth or 32) * 0.85, 22, 34)
 		for sideIdx, side in ipairs({ -1, 1 }) do
-			local col = (sideIdx == 1) and accentColor or secondaryColor
 			local rawPt = nd.pos + right * (side * edgeOff)
 			local hitPos: Vector3? = nil
 			pcall(function()
-				local rp = RaycastParams.new()
-				rp.FilterType = Enum.RaycastFilterType.Include
-				rp.FilterDescendantsInstances = { clonedTrack }
 				local hit = workspace:Raycast(rawPt + Vector3.new(0, 18, 0), Vector3.new(0, -56, 0), rp)
 				if hit and hit.Normal.Y > 0.65 then
 					hitPos = hit.Position
 				end
 			end)
-			local pt = hitPos or rawPt
-			local segCF = CFrame.fromMatrix(pt + Vector3.new(0, 0.25, 0), right, Vector3.new(0, 1, 0), -fwd)
-			local rail = makeBlock("TrackNeonRail", Vector3.new(0.85, 0.32, 14), segCF, col, Enum.Material.Neon, parent)
-			rail.CanCollide = false
-			rail.CastShadow = false
-			rail.Transparency = 0.08
-			if stationIdx % 3 == 0 then
-				local pylon = makeBlock("TrackNeonPylon", Vector3.new(0.48, 5.4, 0.48), segCF * CFrame.new(side * 1.1, 2.7, 0), col, Enum.Material.Neon, parent)
-				pylon.CanCollide = false
-				pylon.CastShadow = false
+			local finalPt = (hitPos or rawPt) + Vector3.new(0, 0.28, 0)
+			if sideIdx == 1 then
+				table.insert(leftPts, finalPt)
+			else
+				table.insert(rightPts, finalPt)
 			end
 		end
 	end
+
+	local function buildContinuousRibbon(pts: { Vector3 }, col: Color3, sideSign: number)
+		local n = #pts
+		if n < 2 then
+			return
+		end
+		for i = 1, n do
+			local p0 = pts[i]
+			local p1 = pts[(i % n) + 1]
+			local span = p1 - p0
+			local len = span.Magnitude
+			-- Asiri uzun sicramalari (kesik dosya vb.) atla ki havada serit olusmasin
+			if len >= 2 and len <= 220 then
+				local mid = (p0 + p1) * 0.5
+				local segCF = CFrame.lookAt(mid, p1)
+				local rail = makeBlock("TrackNeonStrip", Vector3.new(0.88, 0.34, len + 0.6), segCF, col, Enum.Material.Neon, parent)
+				rail.CanCollide = false
+				rail.CastShadow = false
+				rail.Transparency = 0.04
+				if i % 4 == 0 then
+					local pylon = makeBlock("TrackNeonPylon", Vector3.new(0.46, 5.2, 0.46), CFrame.new(p0 + Vector3.new(sideSign * 0.9, 2.6, 0)), col, Enum.Material.Neon, parent)
+					pylon.CanCollide = false
+					pylon.CastShadow = false
+				end
+			end
+		end
+	end
+
+	buildContinuousRibbon(leftPts, accentColor, -1)
+	buildContinuousRibbon(rightPts, secondaryColor, 1)
 end
 
 -- 3D BLUR Holografik Porsche Lobi Studyosu (Izole Y=3800 Rakimda)
