@@ -76,21 +76,21 @@ local function makeHoloBanner(text: string, subText: string, cf: CFrame, size: V
 	return board
 end
 
--- Dengeli Gece Neon Yarisi Atmosferi (Asiri parlama YOK, yol net, neonlar canli!)
+-- Saf Neon Gece Yarisi Atmosferi (Beyaz projektor yok — pist dogrudan neonlarla aydinlanir!)
 local function setupBlurLighting(clockTime: number, accentCol: Color3)
-	Lighting.ClockTime = math.clamp(clockTime or 22.2, 21.0, 23.6)
-	Lighting.Brightness = 0.88
-	Lighting.Ambient = Color3.fromRGB(30, 38, 64)
-	Lighting.OutdoorAmbient = Color3.fromRGB(46, 56, 88)
-	Lighting.ExposureCompensation = -0.12
-	Lighting.ColorShift_Top = Color3.fromRGB(38, 52, 98)
-	Lighting.ColorShift_Bottom = accentCol:Lerp(Color3.fromRGB(16, 18, 34), 0.72)
-	Lighting.FogColor = Color3.fromRGB(9, 13, 26)
+	Lighting.ClockTime = math.clamp(clockTime or 22.4, 21.4, 23.6)
+	Lighting.Brightness = 0.55
+	Lighting.Ambient = Color3.fromRGB(22, 26, 48)
+	Lighting.OutdoorAmbient = Color3.fromRGB(32, 38, 66)
+	Lighting.ExposureCompensation = -0.15
+	Lighting.ColorShift_Top = Color3.fromRGB(26, 34, 72)
+	Lighting.ColorShift_Bottom = accentCol:Lerp(Color3.fromRGB(16, 14, 34), 0.65)
+	Lighting.FogColor = Color3.fromRGB(7, 10, 22)
 	Lighting.FogStart = 420
 	Lighting.FogEnd = 2400
 	Lighting.GlobalShadows = true
-	Lighting.EnvironmentDiffuseScale = 0.42
-	Lighting.EnvironmentSpecularScale = 0.72
+	Lighting.EnvironmentDiffuseScale = 0.36
+	Lighting.EnvironmentSpecularScale = 0.80
 
 	local bloom = Lighting:FindFirstChild("DriftBloom") :: BloomEffect?
 	if not bloom then
@@ -99,9 +99,9 @@ local function setupBlurLighting(clockTime: number, accentCol: Color3)
 		bloom.Parent = Lighting
 	end
 	if bloom then
-		bloom.Intensity = 0.46
-		bloom.Size = 20
-		bloom.Threshold = 1.18
+		bloom.Intensity = 0.56
+		bloom.Size = 24
+		bloom.Threshold = 1.05
 	end
 
 	local cc = Lighting:FindFirstChild("DriftColorCorrection") :: ColorCorrectionEffect?
@@ -111,34 +111,45 @@ local function setupBlurLighting(clockTime: number, accentCol: Color3)
 		cc.Parent = Lighting
 	end
 	if cc then
-		cc.Saturation = 0.24
-		cc.Contrast = 0.10
+		cc.Saturation = 0.28
+		cc.Contrast = 0.12
 		cc.Brightness = -0.02
-		cc.TintColor = Color3.fromRGB(238, 244, 255)
+		cc.TintColor = Color3.fromRGB(236, 242, 255)
 	end
 end
 
--- Pist Kenari Gece Neon Aydinlatma Diregi (Goz almadan net gece gorunurlugu + Neon serit!)
-local function buildTrackLightTower(pos: Vector3, rightDir: Vector3, accentColor: Color3, parent: Instance)
-	local base = pos + rightDir * 30
-	local mast = makeBlock("TrackLightPole", Vector3.new(1.1, 24, 1.1), CFrame.new(base + Vector3.new(0, 12, 0)), Color3.fromRGB(36, 42, 56), Enum.Material.Metal, parent)
-	mast.CanCollide = false
-	mast.CastShadow = false
+-- Pist Ustunden Gecen Neon Aydinlatma Kemeri (Beyaz ampul yerine renkli neon + yumusak sabit neon isik!)
+local function buildTrackNeonArch(pos: Vector3, fwdDir: Vector3, rightDir: Vector3, halfWidth: number, archColor: Color3, parent: Instance)
+	local span = math.clamp(halfWidth * 1.92, 46, 68)
+	local archHeight = 20
+	local segCF = CFrame.fromMatrix(pos, rightDir, Vector3.new(0, 1, 0), -fwdDir)
 
-	local neonTrim = makeBlock("TrackLightNeonStrip", Vector3.new(0.45, 18, 0.45), CFrame.new(base + Vector3.new(0, 11, 0) - rightDir * 0.65), accentColor, Enum.Material.Neon, parent)
-	neonTrim.CanCollide = false
-	neonTrim.CastShadow = false
+	for _, side in ipairs({ -1, 1 }) do
+		local x = side * (span * 0.5)
+		local col = makeBlock("NeonArchPillar", Vector3.new(1.0, archHeight, 1.0), segCF * CFrame.new(x, archHeight * 0.5, 0), Color3.fromRGB(20, 24, 38), Enum.Material.Metal, parent)
+		col.CanCollide = false
+		col.CastShadow = false
 
-	local lampHead = makeBlock("TrackLightHead", Vector3.new(4.8, 0.9, 1.8), CFrame.lookAt(base + Vector3.new(0, 24.4, 0), pos + Vector3.new(0, 2, 0)), Color3.fromRGB(214, 232, 255), Enum.Material.Neon, parent)
-	lampHead.CanCollide = false
-	lampHead.CastShadow = false
+		local tube = makeBlock("NeonArchTube", Vector3.new(0.45, archHeight - 1.5, 0.45), segCF * CFrame.new(x - side * 0.55, archHeight * 0.5, 0), archColor, Enum.Material.Neon, parent)
+		tube.CanCollide = false
+		tube.CastShadow = false
+	end
 
+	local crossBar = makeBlock("NeonArchBar", Vector3.new(span + 1.0, 0.9, 1.0), segCF * CFrame.new(0, archHeight, 0), Color3.fromRGB(20, 24, 38), Enum.Material.Metal, parent)
+	crossBar.CanCollide = false
+	crossBar.CastShadow = false
+
+	local glowBar = makeBlock("NeonArchGlow", Vector3.new(span - 0.6, 0.48, 0.72), segCF * CFrame.new(0, archHeight - 0.58, 0), archColor, Enum.Material.Neon, parent)
+	glowBar.CanCollide = false
+	glowBar.CastShadow = false
+
+	-- Tek merkezli yumusak NEON isik kaynagi (az isik -> arac farlarinda SIFIR titresim!)
 	local pl = Instance.new("PointLight")
-	pl.Color = Color3.fromRGB(195, 222, 255)
-	pl.Brightness = 1.15
-	pl.Range = 85
+	pl.Color = archColor
+	pl.Brightness = 0.90
+	pl.Range = 72
 	pl.Shadows = false
-	pl.Parent = lampHead
+	pl.Parent = glowBar
 end
 
 -- Pist Boyunca Performans Dostu Neon Kenar Raylari ve Isaret Direkleri (PointLight yok -> FPS dostu!)
@@ -483,14 +494,18 @@ function WorldBuilder.buildDailyMap(mapIdOverride: string?)
 	lightFolder.Name = "TrackLights"
 	lightFolder.Parent = mapFolder
 
-	for _, cp in ipairs(cpDefs) do
+	local altNeonColor = (targetDef.accentColor.G > 0.6 and targetDef.accentColor.B > 0.6)
+		and Color3.fromRGB(255, 42, 128)
+		or Color3.fromRGB(0, 238, 255)
+	for idx, cp in ipairs(cpDefs) do
 		local snapped = snapToPremadeRoad(clonedTrack, cp.pos)
 		cp.pos = snapped
 		buildBlurSectorCheckpoint(cp, snapped, targetDef.accentColor, targetDef.roundLabel, targetDef.name, judgeFolder)
-		local rFlat = Vector3.new(cp.right.X, 0, cp.right.Z)
-		rFlat = (rFlat.Magnitude > 0.05) and rFlat.Unit or Vector3.new(1, 0, 0)
-		buildTrackLightTower(snapped, rFlat, targetDef.accentColor, lightFolder)
-		buildTrackLightTower(snapped, -rFlat, targetDef.accentColor, lightFolder)
+		local fFlat = Vector3.new(cp.tangent.X, 0, cp.tangent.Z)
+		fFlat = (fFlat.Magnitude > 0.05) and fFlat.Unit or Vector3.new(-1, 0, 0)
+		local rFlat = fFlat:Cross(Vector3.new(0, 1, 0)).Unit
+		local archCol = (idx % 2 == 1) and targetDef.accentColor or altNeonColor
+		buildTrackNeonArch(snapped, fFlat, rFlat, cp.halfWidth or 32, archCol, lightFolder)
 	end
 
 	-- Tum pist boyunca cift renkli performans dostu Neon kenar seritleri & isaret direkleri

@@ -207,7 +207,7 @@ type CarVisualCache = {
 	brakeLights: { BasePart },
 	reverseLights: { BasePart },
 	headlights: { { part: BasePart, light: Light? } },
-	headlightBeams: { Light },
+	headlightBeams: { Instance },
 	blinkers: { { part: BasePart, side: string } },
 	paintParts: { BasePart },
 	underglowBars: { BasePart },
@@ -224,7 +224,7 @@ type CarVisualCache = {
 	lastBlinkerState: string?,
 }
 local activeCarCache: CarVisualCache? = nil
-local otherCarCache: { [Instance]: { brakeLights: { BasePart }, headlights: { BasePart }, lights: { Light } } } = setmetatable({}, { __mode = "k" }) :: any
+local otherCarCache: { [Instance]: { brakeLights: { BasePart }, headlights: { BasePart }, lights: { Instance } } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function buildCarVisualCache(car: Model): CarVisualCache
 	local c: CarVisualCache = {
@@ -260,6 +260,11 @@ local function buildCarVisualCache(car: Model): CarVisualCache
 				local l = d:FindFirstChild("HeadlightBeam")
 				if l and l:IsA("Light") then
 					table.insert(c.headlightBeams, l)
+				end
+				for _, child in ipairs(d:GetChildren()) do
+					if child:IsA("Beam") and child:GetAttribute("IsHeadlightBeam") then
+						table.insert(c.headlightBeams, child)
+					end
 				end
 			elseif d:GetAttribute("IsUnderglow") or d.Name == "UnderglowBar" then
 				table.insert(c.underglowBars, d)
@@ -1118,7 +1123,9 @@ local function updateCarVisuals(car: Model, dt: number, fwdSpeed: number, wheelS
 			if item.light then item.light.Enabled = lightsOn end
 		end
 		for _, beam in ipairs(vc.headlightBeams) do
-			beam.Enabled = lightsOn
+			if beam:IsA("Light") or beam:IsA("Beam") then
+				beam.Enabled = lightsOn
+			end
 		end
 	end
 	local blinkKey = blinkerLit and blinkerMode or "off"
@@ -1304,6 +1311,11 @@ function DriftController.init()
 					elseif p:GetAttribute("IsHeadlightBeam") then
 						local l = p:FindFirstChild("HeadlightBeam")
 						if l and l:IsA("Light") then table.insert(oc.lights, l) end
+						for _, child in ipairs(p:GetChildren()) do
+							if child:IsA("Beam") and child:GetAttribute("IsHeadlightBeam") then
+								table.insert(oc.lights, child)
+							end
+						end
 					end
 				end
 			end
@@ -1313,7 +1325,11 @@ function DriftController.init()
 		local hCol = lightsOther and Color3.fromRGB(238, 248, 255) or Color3.fromRGB(48, 54, 68)
 		for _, p in ipairs(oc.brakeLights) do p.Color = bCol end
 		for _, p in ipairs(oc.headlights) do p.Color = hCol end
-		for _, l in ipairs(oc.lights) do l.Enabled = lightsOther end
+		for _, l in ipairs(oc.lights) do
+			if l:IsA("Light") or l:IsA("Beam") then
+				l.Enabled = lightsOther
+			end
+		end
 	end)
 
 	local function hookCharacter(char: Model)

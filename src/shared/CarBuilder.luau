@@ -658,37 +658,71 @@ local function addLongRangeHeadlightRig(chassis: BasePart, visualFolder: Folder,
 	if isPreview then
 		return
 	end
-	-- Roblox motoru tek bir isik kaynagini 60 stud ile sinirlar;
-	-- Goz almayan, dengeli ve uzun menzilli gece xenon far isigi (~154 stud menzil!)
-	local specs = {
-		{ name = "HeadlightProjMid", z = -(bodySizeZ * 0.5 + 42), y = 0.95, range = 60, bright = 1.15, col = Color3.fromRGB(224, 238, 255) },
-		{ name = "HeadlightProjFar", z = -(bodySizeZ * 0.5 + 94), y = 1.45, range = 60, bright = 0.85, col = Color3.fromRGB(206, 228, 255) },
-	}
-	for _, s in ipairs(specs) do
-		local node = Instance.new("Part")
-		node.Name = s.name
-		node.Size = Vector3.new(0.4, 0.4, 0.4)
-		node.Transparency = 1
-		node.CanCollide = false
-		node.Massless = true
-		node.CastShadow = false
-		node.CFrame = chassis.CFrame * CFrame.new(0, s.y, s.z)
-		node:SetAttribute("IsHeadlightBeam", true)
-		node.Parent = visualFolder
-		weld(chassis, node)
+	-- Sabit, titresimsiz ve goze hos gelen gece far sistemi!
+	-- Eski +42/+94 stud ucucu PointLight dugumleri kaldirildi (Roblox isik limiti yuzunden bi sonup bi yaniyordu).
+	-- Yerine: 1 adet sabit merkez SpotLight + 2 adet yumusak transparan Beam isik huzmesi (~102 stud)!
+	local noseZ = -(bodySizeZ * 0.5)
+	local node = Instance.new("Part")
+	node.Name = "HeadlightCenterRig"
+	node.Size = Vector3.new(0.4, 0.4, 0.4)
+	node.Transparency = 1
+	node.CanCollide = false
+	node.Massless = true
+	node.CastShadow = false
+	node.CFrame = chassis.CFrame * CFrame.new(0, 1.35, noseZ + 0.15)
+	node:SetAttribute("IsHeadlightBeam", true)
+	node.Parent = visualFolder
+	weld(chassis, node)
 
-		local pl = Instance.new("PointLight")
-		pl.Name = "HeadlightBeam"
-		pl.Color = s.col
-		pl.Brightness = s.bright
-		pl.Range = s.range
-		pl.Shadows = false
-		pl.Enabled = true
-		pl.Parent = node
+	local spot = Instance.new("SpotLight")
+	spot.Name = "HeadlightBeam"
+	spot.Face = Enum.NormalId.Front
+	spot.Color = Color3.fromRGB(232, 242, 255)
+	spot.Brightness = 2.6
+	spot.Range = 60
+	spot.Angle = 74
+	spot.Shadows = false
+	spot.Enabled = true
+	spot.Parent = node
+
+	-- Iki yana simetrik, asla titresmeyen yumusak uzun far isik konileri (~102 stud gorunur menzil)
+	if typeof(Instance.new) == "function" then
+		pcall(function()
+			for _, side in ipairs({ -1, 1 }) do
+				local a0 = Instance.new("Attachment")
+				a0.Name = "BeamStart_" .. (side == -1 and "L" or "R")
+				a0.Position = Vector3.new(side * 2.15, -0.55, -0.2)
+				a0.Parent = node
+
+				local a1 = Instance.new("Attachment")
+				a1.Name = "BeamEnd_" .. (side == -1 and "L" or "R")
+				a1.Position = Vector3.new(side * 5.2, -1.95, -96)
+				a1.Parent = node
+
+				local beam = Instance.new("Beam")
+				beam.Name = "HeadlightCone"
+				beam.Attachment0 = a0
+				beam.Attachment1 = a1
+				beam.Color = ColorSequence.new(Color3.fromRGB(224, 240, 255), Color3.fromRGB(165, 212, 255))
+				beam.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.72),
+					NumberSequenceKeypoint.new(0.45, 0.86),
+					NumberSequenceKeypoint.new(1, 1.0),
+				})
+				beam.Width0 = 1.0
+				beam.Width1 = 11.5
+				beam.FaceCamera = true
+				beam.LightEmission = 1.0
+				beam.LightInfluence = 0.0
+				beam.Enabled = true
+				beam:SetAttribute("IsHeadlightBeam", true)
+				beam.Parent = node
+			end
+		end)
 	end
 end
 
--- 4 Tarafli Cift Rayli Neon Alt Aydinlatma Kiti (Gece yarisi icin yumusak ama canli!)
+-- 4 Tarafli Cift Rayli Neon Alt Aydinlatma Kiti (Gece yarisi icin sabit, yumusak ve canli!)
 local function addCarNeonKit(chassis: BasePart, visualFolder: Folder, bodySize: Vector3, yOffset: number, neonColor: Color3, isPreview: boolean?)
 	local w = math.max(4.4, bodySize.X * 0.78)
 	local l = math.max(9.0, bodySize.Z * 0.72)
@@ -698,24 +732,31 @@ local function addCarNeonKit(chassis: BasePart, visualFolder: Folder, bodySize: 
 		{ name = "UnderglowBar_F", size = Vector3.new(w * 0.82, 0.14, 0.22), off = Vector3.new(0, yOffset, -l * 0.52) },
 		{ name = "UnderglowBar_B", size = Vector3.new(w * 0.82, 0.14, 0.22), off = Vector3.new(0, yOffset, l * 0.52) },
 	}
-	local lightHost: Part? = nil
-	for i, b in ipairs(bars) do
+	for _, b in ipairs(bars) do
 		local bar = makePart(b.name, b.size, chassis.CFrame * CFrame.new(b.off), neonColor, Enum.Material.Neon, visualFolder)
 		bar.CastShadow = false
 		bar:SetAttribute("IsUnderglow", true)
 		weld(chassis, bar)
-		if i == 1 then
-			lightHost = bar :: Part
-		end
 	end
-	if lightHost and not isPreview then
+	if not isPreview then
+		local centerNode = Instance.new("Part")
+		centerNode.Name = "UnderglowLightNode"
+		centerNode.Size = Vector3.new(0.2, 0.2, 0.2)
+		centerNode.Transparency = 1
+		centerNode.CanCollide = false
+		centerNode.Massless = true
+		centerNode.CastShadow = false
+		centerNode.CFrame = chassis.CFrame * CFrame.new(0, yOffset - 0.15, 0)
+		centerNode.Parent = visualFolder
+		weld(chassis, centerNode)
+
 		local pl = Instance.new("PointLight")
 		pl.Name = "UnderglowLight"
 		pl.Color = neonColor
-		pl.Brightness = 1.55
-		pl.Range = 20
+		pl.Brightness = 1.25
+		pl.Range = 18
 		pl.Shadows = false
-		pl.Parent = lightHost
+		pl.Parent = centerNode
 	end
 end
 
@@ -1090,19 +1131,6 @@ function CarBuilder.buildCar(carId: string, mods: any, spawnCF: CFrame, ownerNam
 			hl:SetAttribute("IsHeadlight", true)
 			hl.Transparency = 0.25
 			weld(chassis, hl)
-
-			if not isPreview then
-				local spot = Instance.new("SpotLight")
-				spot.Name = "HeadlightBeam"
-				spot.Face = Enum.NormalId.Front
-				spot.Color = Color3.fromRGB(228, 240, 255)
-				spot.Brightness = 2.5
-				spot.Range = 60
-				spot.Angle = 68
-				spot.Shadows = false
-				spot.Enabled = true
-				spot.Parent = hl
-			end
 
 			local bl = makePart("BrakeGlow", Vector3.new(0.95, 0.24, 0.14), chassis.CFrame * CFrame.new(side * 2.1, 0.22, bodySize.Z * 0.49), Color3.fromRGB(180, 18, 28), Enum.Material.Neon, visualFolder)
 			bl:SetAttribute("IsBrakeLight", true)
@@ -1579,18 +1607,6 @@ function CarBuilder.buildCar(carId: string, mods: any, spawnCF: CFrame, ownerNam
 			local pod = makePart("PopupLight", Vector3.new(1.22, 0.42, 0.18), lid.CFrame * CFrame.new(0, -0.22, -0.50), Color3.fromRGB(238, 248, 255), Enum.Material.Neon, visualFolder)
 			pod:SetAttribute("IsHeadlight", true)
 			weld(lid, pod)
-
-			if not isPreview then
-				local spot = Instance.new("SpotLight")
-				spot.Name = "HeadlightBeam"
-				spot.Face = Enum.NormalId.Front
-				spot.Brightness = 2.5
-				spot.Range = 60
-				spot.Angle = 68
-				spot.Color = Color3.fromRGB(228, 240, 255)
-				spot.Shadows = false
-				spot.Parent = pod
-			end
 		elseif carDef.headlightStyle == "frog_round" then
 			-- Klasik 911 (930 / 964 / 993 / 356 / RWB / 959) Dik Yuvarlak Kurbaga-Goz Krom Cerceveli Farlar!
 			local bezel = makePart(
@@ -1618,18 +1634,6 @@ function CarBuilder.buildCar(carId: string, mods: any, spawnCF: CFrame, ownerNam
 			_slens.Shape = Enum.PartType.Ball
 			lens:SetAttribute("IsHeadlight", true)
 			weld(chassis, lens)
-
-			if not isPreview then
-				local spot = Instance.new("SpotLight")
-				spot.Name = "HeadlightBeam"
-				spot.Face = Enum.NormalId.Front
-				spot.Brightness = 2.5
-				spot.Range = 60
-				spot.Angle = 68
-				spot.Color = Color3.fromRGB(240, 242, 224)
-				spot.Shadows = false
-				spot.Parent = lens
-			end
 		elseif carDef.headlightStyle == "taycan_drop" then
 			-- Taycan / 918 Gomulu Gozyasi Siber LED + Dikey Hava Perdesi
 			local housing = makePart(
@@ -1662,18 +1666,6 @@ function CarBuilder.buildCar(carId: string, mods: any, spawnCF: CFrame, ownerNam
 				visualFolder
 			)
 			weld(chassis, tearSlit)
-
-			if not isPreview then
-				local spot = Instance.new("SpotLight")
-				spot.Name = "HeadlightBeam"
-				spot.Face = Enum.NormalId.Front
-				spot.Brightness = 2.6
-				spot.Range = 60
-				spot.Angle = 68
-				spot.Color = Color3.fromRGB(214, 240, 255)
-				spot.Shadows = false
-				spot.Parent = barLed
-			end
 		else
 			-- Modern Porsche (992 / 718 / Carrera GT / Dakar) Egimli Oval Yuva + 4-Nokta Matrix LED!
 			local podGlass = makePart(
@@ -1710,18 +1702,6 @@ function CarBuilder.buildCar(carId: string, mods: any, spawnCF: CFrame, ownerNam
 				if idx == 1 then
 					mainDot = dot
 				end
-			end
-
-			if not isPreview and mainDot then
-				local spot = Instance.new("SpotLight")
-				spot.Name = "HeadlightBeam"
-				spot.Face = Enum.NormalId.Front
-				spot.Brightness = 2.6
-				spot.Range = 60
-				spot.Angle = 68
-				spot.Color = Color3.fromRGB(228, 242, 255)
-				spot.Shadows = false
-				spot.Parent = mainDot
 			end
 		end
 
