@@ -5,6 +5,7 @@
 -- 2) ACIK HARITA SURUS HUD: Ultra-sade cuzdan, duvarsiz sirali Checkpoint sayaci (CP 1/10),
 --    minimal Porsche kadrani, Multiplayer Yaris ve tek tikla "🏠 Lobi" donus butonu.
 
+local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -136,7 +137,7 @@ local inLobby = true
 local dailyMapInfo: any = {
 	id = "IstanbulPark",
 	index = 1,
-	totalMaps = 8,
+	totalMaps = 10,
 	name = "İstanbul Park — Blur Night GP",
 	subtitle = "Hazir 3D Roblox pisti! Meshur 8. Viraj, padok binalari ve Blur neon guclendirmeleri",
 	checkpointCount = 10,
@@ -154,12 +155,85 @@ local lobbyPreviewCar: Model? = nil
 local lobbyPreviewKey = ""
 local lobbyTurntableYaw = math.rad(28)
 local lobbyOrbitYaw = math.rad(165)
-local lobbyOrbitPitch = math.rad(14)
-local lobbyOrbitDist = 16.8
+local lobbyOrbitPitch = math.rad(15)
+local lobbyOrbitDist = 24.5 -- Araba daha ferah & uzaktan tam gorunur!
 local lobbyCamRightShift = 0
 local isOrbitDragging = false
 local lastOrbitPointer = Vector2.zero
 local lastManualOrbitClock = -100
+local pinchStartDist = 24.5
+local loadingOverlay: Frame? = nil
+local loadingSpinner: TextLabel? = nil
+local loadingMsgLbl: TextLabel? = nil
+local loadingBarFill: Frame? = nil
+local isLoadingScreenActive = false
+
+local function setLoadingOverlay(show: boolean, message: string?, progress: number?)
+	if not loadingOverlay then
+		return
+	end
+	isLoadingScreenActive = show
+	loadingOverlay.Visible = show
+	if message and loadingMsgLbl then
+		loadingMsgLbl.Text = message
+	end
+	if progress and loadingBarFill then
+		loadingBarFill.Size = UDim2.fromScale(math.clamp(progress, 0.04, 1.0), 1)
+	end
+end
+
+-- Harita isiklari ve tum dokular/mesler gercekten yuklenene kadar yukleme ekranini tut!
+local function preloadMapAndReveal(statusText: string, maxTimeoutSec: number)
+	setLoadingOverlay(true, statusText, 0.12)
+	local dw = workspace:WaitForChild("DriftWorld", 4)
+	local assets: { Instance } = {}
+	if dw then
+		local track = dw:FindFirstChild("PremadeTrackModel", true)
+		local neons = dw:FindFirstChild("TrackNeonGuides", true)
+		local lobby = dw:FindFirstChild("LobbyGarageStudio")
+		for _, root in ipairs({ track, neons, lobby }) do
+			if root then
+				for _, d in ipairs(root:GetDescendants()) do
+					if d:IsA("Texture") or d:IsA("Decal") or d:IsA("SurfaceAppearance") or d:IsA("MeshPart") or d:IsA("Light") then
+						table.insert(assets, d)
+						if #assets >= 320 then
+							break
+						end
+					end
+				end
+			end
+			if #assets >= 320 then
+				break
+			end
+		end
+	end
+
+	local done = false
+	local total = math.max(1, #assets)
+	local loaded = 0
+	if #assets > 0 then
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync(assets, function()
+					loaded += 1
+					if loadingBarFill and isLoadingScreenActive then
+						loadingBarFill.Size = UDim2.fromScale(math.clamp(0.15 + (loaded / total) * 0.80, 0.15, 0.96), 1)
+					end
+				end)
+			end)
+			done = true
+		end)
+		local t0 = os.clock()
+		while not done and (os.clock() - t0) < maxTimeoutSec do
+			task.wait(0.08)
+		end
+	end
+	if loadingBarFill then
+		loadingBarFill.Size = UDim2.fromScale(1, 1)
+	end
+	task.wait(0.18)
+	setLoadingOverlay(false)
+end
 
 local mainGui: ScreenGui? = nil
 local lobbyRoot: Frame? = nil
@@ -995,41 +1069,49 @@ local function renderTracksTab()
 		sub.TextSize = 10
 		sub.Parent = row
 
-		local bTxt = isSelected and (inLobby and "▶ SUR" or "AKTIF") or (inLobby and "SEC & SUR" or "PISTI SEC")
+		local bTxt = isSelected and (inLobby and "✓ SEÇİLDİ" or "AKTIF") or (inLobby and "SEÇ" or "PISTE GEC")
 		local bCol = isSelected and Color3.fromRGB(36, 185, 118) or Color3.fromRGB(0, 162, 224)
 		local btn = makeButton(bTxt, row, UDim2.fromOffset(96, 36), UDim2.new(1, -106, 0.5, -18), bCol, nil, 11)
 		btn.MouseButton1Click:Connect(function()
-			btn.Text = "YUKLENIYOR"
 			if inLobby then
-				local ok, res = pcall(function()
-					return Remotes.getFunction("JoinOpenMap"):InvokeServer(m.id)
-				end)
-				if ok and type(res) == "table" and res.ok then
-					if res.dailyMap then
-						UIController.setDailyMapInfo(res.dailyMap)
-					end
-					UIController.setInLobby(false)
-					UIController.pushToast("🗺️ PIST SECILDI", m.name, m.accentColor)
-					task.delay(0.18, DriftController.realignToCarCFrame)
-					return
+				-- Lobide pist secince OYUNA ATMAZ; sadece secili pisti kaydeder, OYNA! deyince girer!
+				dailyMapInfo = {
+					id = m.id,
+					index = m.index,
+					totalMaps = #RoadNetwork.MAPS,
+					name = m.name,
+					subtitle = m.subtitle,
+					checkpointCount = m.checkpointCount,
+				}
+				RoadNetwork.setActiveMapId(m.id)
+				if lobbyDailyMapLbl then
+					lobbyDailyMapLbl.Text = "🗺️ SEÇİLİ PİST: " .. m.name
 				end
-			else
-				local ok, res = pcall(function()
-					return Remotes.getFunction("SelectMap"):InvokeServer(m.id)
-				end)
-				if ok and type(res) == "table" and res.ok then
-					if res.dailyMap then
-						UIController.setDailyMapInfo(res.dailyMap)
-					end
-					UIController.pushToast("🗺️ PIST DEGISTI", m.name, m.accentColor)
-					if drawerFrame then
-						drawerFrame.Visible = false
-						activeDrawer = nil
-					end
-					task.delay(0.18, DriftController.realignToCarCFrame)
-					return
-				end
+				UIController.pushToast("✅ PİST SEÇİLDİ", m.name .. " — Başlamak için OYNA!'ya bas!", m.accentColor)
+				renderTracksTab()
+				return
 			end
+			btn.Text = "YUKLENIYOR"
+			setLoadingOverlay(true, m.name .. " Işıkları & Dokuları Yükleniyor...", 0.15)
+			local ok, res = pcall(function()
+				return Remotes.getFunction("SelectMap"):InvokeServer(m.id)
+			end)
+			if ok and type(res) == "table" and res.ok then
+				if res.dailyMap then
+					UIController.setDailyMapInfo(res.dailyMap)
+				end
+				if drawerFrame then
+					drawerFrame.Visible = false
+					activeDrawer = nil
+				end
+				task.spawn(function()
+					preloadMapAndReveal(m.name .. " Işıkları & Dokuları Yükleniyor...", 6.0)
+					DriftController.realignToCarCFrame()
+					UIController.pushToast("🗺️ PİST DEĞİŞTİ", m.name, m.accentColor)
+				end)
+				return
+			end
+			setLoadingOverlay(false)
 			renderTracksTab()
 		end)
 	end
@@ -1666,20 +1748,20 @@ function UIController.init()
 		end
 	end)
 
-	-- Ust-Orta 360° Kamera Kontrol Cubugu (Fareyle istedigin gibi cevir veya tek tikla On/Yan/Arka/Ust bak!)
+	-- Ust-Orta 360° Kamera Kontrol Cubugu (Surukle, tekerlek / ➖➕ ile yakinlastir/uzaklastir!)
 	local camBar = Instance.new("Frame")
-	camBar.Size = UDim2.fromOffset(396, 34)
-	camBar.Position = UDim2.new(0.5, -198, 0, 12)
+	camBar.Size = UDim2.fromOffset(458, 34)
+	camBar.Position = UDim2.new(0.5, -229, 0, 12)
 	camBar.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 	camBar.BackgroundTransparency = 0.20
 	camBar.Parent = lRoot
 	styleSleekCard(camBar, Color3.fromRGB(58, 78, 112), 17)
 
 	local camHint = Instance.new("TextLabel")
-	camHint.Size = UDim2.fromOffset(182, 34)
+	camHint.Size = UDim2.fromOffset(172, 34)
 	camHint.Position = UDim2.fromOffset(12, 0)
 	camHint.BackgroundTransparency = 1
-	camHint.Text = "🔄 360° Surukle & Tekerlek"
+	camHint.Text = "🔄 360° • Tekerlek Zoom"
 	camHint.TextColor3 = Color3.fromRGB(190, 208, 236)
 	camHint.TextXAlignment = Enum.TextXAlignment.Left
 	camHint.Font = Enum.Font.GothamBold
@@ -1690,20 +1772,25 @@ function UIController.init()
 		lobbyOrbitYaw = lobbyTurntableYaw + relYaw
 		lobbyOrbitPitch = math.rad(pitchDeg)
 		lobbyOrbitDist = dist
-		lastManualOrbitClock = os.clock()
 	end
 
-	makeButton("On", camBar, UDim2.fromOffset(44, 22), UDim2.fromOffset(198, 6), Color3.fromRGB(32, 42, 64), nil, 11).MouseButton1Click:Connect(function()
-		snapOrbitAngle(math.pi, 12, 15.0)
+	makeButton("On", camBar, UDim2.fromOffset(42, 22), UDim2.fromOffset(186, 6), Color3.fromRGB(32, 42, 64), nil, 11).MouseButton1Click:Connect(function()
+		snapOrbitAngle(math.pi, 13, 23.0)
 	end)
-	makeButton("Yan", camBar, UDim2.fromOffset(44, 22), UDim2.fromOffset(246, 6), Color3.fromRGB(32, 42, 64), nil, 11).MouseButton1Click:Connect(function()
-		snapOrbitAngle(math.pi * 0.5, 11, 15.8)
+	makeButton("Yan", camBar, UDim2.fromOffset(42, 22), UDim2.fromOffset(232, 6), Color3.fromRGB(32, 42, 64), nil, 11).MouseButton1Click:Connect(function()
+		snapOrbitAngle(math.pi * 0.5, 12, 24.5)
 	end)
-	makeButton("Arka", camBar, UDim2.fromOffset(46, 22), UDim2.fromOffset(294, 6), Color3.fromRGB(32, 42, 64), nil, 11).MouseButton1Click:Connect(function()
-		snapOrbitAngle(0, 14, 15.0)
+	makeButton("Arka", camBar, UDim2.fromOffset(44, 22), UDim2.fromOffset(278, 6), Color3.fromRGB(32, 42, 64), nil, 11).MouseButton1Click:Connect(function()
+		snapOrbitAngle(0, 15, 23.0)
 	end)
-	makeButton("Ust", camBar, UDim2.fromOffset(44, 22), UDim2.fromOffset(344, 6), Color3.fromRGB(32, 42, 64), nil, 11).MouseButton1Click:Connect(function()
-		snapOrbitAngle(math.rad(145), 34, 17.6)
+	makeButton("Ust", camBar, UDim2.fromOffset(40, 22), UDim2.fromOffset(326, 6), Color3.fromRGB(32, 42, 64), nil, 11).MouseButton1Click:Connect(function()
+		snapOrbitAngle(math.rad(145), 34, 27.5)
+	end)
+	makeButton("➕", camBar, UDim2.fromOffset(36, 22), UDim2.fromOffset(372, 6), Color3.fromRGB(0, 136, 198), nil, 12).MouseButton1Click:Connect(function()
+		lobbyOrbitDist = math.clamp(lobbyOrbitDist - 3.2, 11.0, 40.0)
+	end)
+	makeButton("➖", camBar, UDim2.fromOffset(36, 22), UDim2.fromOffset(412, 6), Color3.fromRGB(0, 136, 198), nil, 12).MouseButton1Click:Connect(function()
+		lobbyOrbitDist = math.clamp(lobbyOrbitDist + 3.2, 11.0, 40.0)
 	end)
 
 	-- Sag-Ust Secili Pist Rozeti (Tiklayinca 7 Haritalik Pist Secme Ekranini Acar!)
@@ -1864,10 +1951,13 @@ function UIController.init()
 	end)
 	local joinMapBtn = makeTemplateMenuButton(tplPlayBtn, "▶ OYNA!", lobbyDock, UDim2.fromOffset(170, 44), UDim2.fromOffset(474, 70), Color3.fromRGB(36, 224, 138), 15)
 	joinMapBtn.MouseButton1Click:Connect(function()
+		local targetMapId = dailyMapInfo and dailyMapInfo.id or nil
+		local targetMapName = tostring((dailyMapInfo and dailyMapInfo.name) or "Pist")
+		setLoadingOverlay(true, targetMapName .. " Işıkları & Dokuları Yükleniyor...", 0.10)
 		local jl = joinMapBtn:FindFirstChild("TextLabel") :: TextLabel?
 		if jl then jl.Text = "AÇILIYOR..." else joinMapBtn.Text = "AÇILIYOR..." end
 		local ok, res = pcall(function()
-			return Remotes.getFunction("JoinOpenMap"):InvokeServer(dailyMapInfo and dailyMapInfo.id or nil)
+			return Remotes.getFunction("JoinOpenMap"):InvokeServer(targetMapId)
 		end)
 		if jl then jl.Text = "▶ OYNA!" else joinMapBtn.Text = "▶ OYNA!" end
 		if ok and type(res) == "table" and res.ok then
@@ -1875,8 +1965,68 @@ function UIController.init()
 				UIController.setDailyMapInfo(res.dailyMap)
 			end
 			UIController.setInLobby(false)
-			task.delay(0.18, DriftController.realignToCarCFrame)
+			task.spawn(function()
+				preloadMapAndReveal(targetMapName .. " Işıkları & Dokuları Yükleniyor...", 7.0)
+				DriftController.realignToCarCFrame()
+			end)
+		else
+			setLoadingOverlay(false)
 		end
+	end)
+
+	-- Tam Ekran Neon Yukleme Ekrani (Harita isiklari & dokulari hazir olmadan acilmaz!)
+	local loadBg = Instance.new("Frame")
+	loadBg.Name = "LoadingOverlay"
+	loadBg.Size = UDim2.fromScale(1, 1)
+	loadBg.BackgroundColor3 = Color3.fromRGB(8, 10, 18)
+	loadBg.BackgroundTransparency = 0
+	loadBg.ZIndex = 90
+	loadBg.Visible = true
+	loadBg.Parent = gui
+	loadingOverlay = loadBg
+
+	local spinLbl = Instance.new("TextLabel")
+	spinLbl.Size = UDim2.fromOffset(72, 72)
+	spinLbl.Position = UDim2.new(0.5, -36, 0.5, -78)
+	spinLbl.BackgroundTransparency = 1
+	spinLbl.Text = "⟳"
+	spinLbl.TextColor3 = Color3.fromRGB(0, 238, 255)
+	spinLbl.Font = Enum.Font.GothamBlack
+	spinLbl.TextScaled = true
+	spinLbl.ZIndex = 91
+	spinLbl.Parent = loadBg
+	loadingSpinner = spinLbl
+
+	local msgLbl = Instance.new("TextLabel")
+	msgLbl.Size = UDim2.fromOffset(420, 28)
+	msgLbl.Position = UDim2.new(0.5, -210, 0.5, 4)
+	msgLbl.BackgroundTransparency = 1
+	msgLbl.Text = "Işıklar & Dokular Yükleniyor..."
+	msgLbl.TextColor3 = Color3.fromRGB(238, 246, 255)
+	msgLbl.Font = Enum.Font.GothamBlack
+	msgLbl.TextSize = 15
+	msgLbl.ZIndex = 91
+	msgLbl.Parent = loadBg
+	loadingMsgLbl = msgLbl
+
+	local barTrack = Instance.new("Frame")
+	barTrack.Size = UDim2.fromOffset(280, 8)
+	barTrack.Position = UDim2.new(0.5, -140, 0.5, 40)
+	barTrack.BackgroundColor3 = Color3.fromRGB(24, 30, 48)
+	barTrack.ZIndex = 91
+	barTrack.Parent = loadBg
+	Instance.new("UICorner", barTrack).CornerRadius = UDim.new(1, 0)
+
+	local barFill = Instance.new("Frame")
+	barFill.Size = UDim2.fromScale(0.10, 1)
+	barFill.BackgroundColor3 = Color3.fromRGB(0, 238, 255)
+	barFill.ZIndex = 92
+	barFill.Parent = barTrack
+	Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0)
+	loadingBarFill = barFill
+
+	task.spawn(function()
+		preloadMapAndReveal("Garaj Işıkları & Araç Dokuları Yükleniyor...", 5.0)
 	end)
 
 	-- =========================================================================
@@ -2327,13 +2477,33 @@ function UIController.init()
 		end
 	end)
 
-	UserInputService.InputChanged:Connect(function(input, gp)
+	UserInputService.TouchPinch:Connect(function(_positions, scale, _velocity, state)
 		if not inLobby or PhotoModeController.isOpen() then
 			return
 		end
-		if input.UserInputType == Enum.UserInputType.MouseWheel and not gp then
-			lobbyOrbitDist = math.clamp(lobbyOrbitDist - input.Position.Z * 1.35, 9.8, 24.0)
-			lastManualOrbitClock = os.clock()
+		if state == Enum.UserInputState.Begin then
+			pinchStartDist = lobbyOrbitDist
+		elseif state == Enum.UserInputState.Change and scale > 0.05 then
+			lobbyOrbitDist = math.clamp(pinchStartDist / scale, 11.0, 40.0)
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input, _gp)
+		if not inLobby or PhotoModeController.isOpen() then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseWheel then
+			-- Cekmece acikken imlec cekmece ustundeyse liste kaysin; bos alandaysa zoom yapsin!
+			local overDrawer = false
+			if drawerFrame and drawerFrame.Visible then
+				local mp = input.Position
+				local dp = drawerFrame.AbsolutePosition
+				local ds = drawerFrame.AbsoluteSize
+				overDrawer = (mp.X >= dp.X and mp.X <= dp.X + ds.X and mp.Y >= dp.Y and mp.Y <= dp.Y + ds.Y)
+			end
+			if not overDrawer then
+				lobbyOrbitDist = math.clamp(lobbyOrbitDist - input.Position.Z * 2.2, 11.0, 40.0)
+			end
 		elseif isOrbitDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 			local cur = Vector2.new(input.Position.X, input.Position.Y)
 			local delta = cur - lastOrbitPointer
@@ -2369,13 +2539,14 @@ function UIController.init()
 			end
 		end
 
+		if loadingSpinner and isLoadingScreenActive then
+			loadingSpinner.Rotation = (loadingSpinner.Rotation + dt * 280) % 360
+		end
+
 		if inLobby then
-			-- Kullanici fareyle cevirirken veya Modifiye sekmesi acikken otomatik donus durur; araci istedigin acidan 360 incelersin!
-			local pauseAutoSpin = isOrbitDragging
-				or (activeDrawer == "mods")
-				or ((os.clock() - lastManualOrbitClock) < 7.0)
-			if not pauseAutoSpin then
-				lobbyOrbitYaw += dt * 0.24
+			-- Dokunulsa / Modifiye acik olsa bile arac surekli tatli tatli donmeye devam eder!
+			if not isOrbitDragging then
+				lobbyOrbitYaw += dt * 0.22
 			end
 			if lobbyPreviewCar and lobbyPreviewCar.Parent then
 				lobbyPreviewCar:PivotTo(CFrame.new(LOBBY_PODIUM_POS.X, LOBBY_DISK_TOP_Y + lobbyPreviewOffsetY, LOBBY_PODIUM_POS.Z) * CFrame.Angles(0, lobbyTurntableYaw, 0))
