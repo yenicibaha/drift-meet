@@ -151,6 +151,10 @@ local inThrot = 0
 local inBrake = 0
 local brakePressure = 0 -- Gercekci kademeli fren pedali basinci (0..1)
 local camReverseBlend = 0 -- Geri geri giderken (S birakilsa bile!) onden gosteren kamera gecisi
+local crashRecoilVel = Vector3.zero -- Carpma etki-tepki geri savrulma hiz vektoru (Newton 3. yasa!)
+local crashRecoilTimer = 0
+local crashCooldown = 0
+local crashShakeTimer = 0
 local tireVolSmooth = 0
 local airborneVelY = 0
 local smoothedGroundNormal = Vector3.new(0, 1, 0)
@@ -208,13 +212,14 @@ local blurShieldPart: Part? = nil
 -- Cok oyunculu FPS optimizasyonu: GetDescendants() her kare calismasin diye aktif arac parcalarini onbellekle!
 type CarVisualCache = {
 	brakeLights: { BasePart },
+	brakeLightEmitters: { Light },
 	reverseLights: { BasePart },
 	headlights: { { part: BasePart, light: Light? } },
 	headlightBeams: { Instance },
 	blinkers: { { part: BasePart, side: string } },
 	paintParts: { BasePart },
 	underglowBars: { BasePart },
-	underglowLights: { PointLight },
+	underglowLights: { Light },
 	swJoint: Motor6D?,
 	popupL: Motor6D?,
 	popupR: Motor6D?,
@@ -232,6 +237,7 @@ local otherCarCache: { [Instance]: { brakeLights: { BasePart }, headlights: { Ba
 local function buildCarVisualCache(car: Model): CarVisualCache
 	local c: CarVisualCache = {
 		brakeLights = {},
+		brakeLightEmitters = {},
 		reverseLights = {},
 		headlights = {},
 		headlightBeams = {},
@@ -254,6 +260,11 @@ local function buildCarVisualCache(car: Model): CarVisualCache
 		if d:IsA("BasePart") then
 			if d:GetAttribute("IsBrakeLight") then
 				table.insert(c.brakeLights, d)
+			elseif d:GetAttribute("IsBrakeLightEmitter") then
+				local l = d:FindFirstChild("BrakeSpotLight")
+				if l and l:IsA("Light") then
+					table.insert(c.brakeLightEmitters, l)
+				end
 			elseif d:GetAttribute("IsReverseLight") then
 				table.insert(c.reverseLights, d)
 			elseif d:GetAttribute("IsHeadlight") then
@@ -269,11 +280,14 @@ local function buildCarVisualCache(car: Model): CarVisualCache
 						table.insert(c.headlightBeams, child)
 					end
 				end
-			elseif d:GetAttribute("IsUnderglow") or d.Name == "UnderglowBar" then
-				table.insert(c.underglowBars, d)
-				local pl = d:FindFirstChild("UnderglowLight")
-				if pl and pl:IsA("PointLight") then
-					table.insert(c.underglowLights, pl)
+			elseif d:GetAttribute("IsUnderglow") or d.Name == "UnderglowBar" or d.Name == "UnderglowLightNode" then
+				if d.Name ~= "UnderglowLightNode" then
+					table.insert(c.underglowBars, d)
+				end
+				for _, ch in ipairs(d:GetChildren()) do
+					if ch:IsA("Light") then
+						table.insert(c.underglowLights, ch)
+					end
 				end
 			else
 				local bs = d:GetAttribute("BlinkerSide")
@@ -803,6 +817,10 @@ local function attachCar(seat: VehicleSeat)
 	inBrake = 0
 	brakePressure = 0
 	camReverseBlend = 0
+	crashRecoilVel = Vector3.zero
+	crashRecoilTimer = 0
+	crashCooldown = 0
+	crashShakeTimer = 0
 	hardSteerTimer = 0
 	straightExitTimer = 0
 	smoothedGroundNormal = Vector3.new(0, 1, 0)
@@ -1113,8 +1131,10 @@ local function updateCarVisuals(car: Model, dt: number, fwdSpeed: number, wheelS
 	-- Sadece durum degisince renk/isik guncelle (sifir GetDescendants!)
 	if vc.lastBraking ~= braking then
 		vc.lastBraking = braking
-		local col = braking and Color3.fromRGB(255, 86, 98) or Color3.fromRGB(165, 16, 28)
+		local col = braking and Color3.fromRGB(255, 68, 82) or Color3.fromRGB(165, 16, 28)
 		for _, p in ipairs(vc.brakeLights) do p.Color = col end
+		local emBright = braking and 3.4 or 0.65
+		for _, em in ipairs(vc.brakeLightEmitters) do em.Brightness = emBright end
 	end
 	if vc.lastReversing ~= reversing then
 		vc.lastReversing = reversing
@@ -1234,7 +1254,12 @@ local function updateCamera(_car: Model, chassis: BasePart, moveDir3D: Vector3, 
 		local rightVec = blendedDir:Cross(Vector3.new(0, 1, 0))
 		rightVec = (rightVec.Magnitude > 0.05) and rightVec.Unit or Vector3.new(1, 0, 0)
 
-		local sideOffset = rightVec * (camDriftSwing * 4.2)
+		local shakeOffset = Vector3.zero
+		if crashShakeTimer > 0 then
+			local amp = math.clamp(crashShakeTimer * 2.8, 0, 0.95)
+			shakeOffset = Vector3.new((math.random() - 0.5) * amp, (math.random() - 0.5) * amp, (math.random() - 0.5) * amp)
+		end
+		local sideOffset = rightVec * (camDriftSwing * 4.2) + shakeOffset
 		local desiredPos = chassis.Position - blendedDir * dist + Vector3.new(0, height, 0) + sideOffset
 		local lookAtPt = chassis.Position + blendedDir * 9.0 + Vector3.new(0, 1.75, 0)
 		local desiredCF = CFrame.lookAt(desiredPos, lookAtPt) * CFrame.Angles(0, 0, -camDriftSwing * 0.05)
@@ -1629,8 +1654,8 @@ function DriftController.init()
 				gearHoldTimer = 0
 			elseif currentGear >= 1 then
 				local gearMaxSpdNow = getGearTopSpeed(stats.topSpeed, currentGear) * speedBoostMult
-				-- Drift atarken vites yukseltme artik kilitlenmez (0.82 ile akici power-shift!)
-				local upshiftSpeedGate = driftActiveState and (gearMaxSpdNow * 0.82) or (gearMaxSpdNow * 0.90)
+				-- Drift atarken vites yukseltme artik kilitlenmez (0.80 ile akici power-shift!)
+				local upshiftSpeedGate = driftActiveState and (gearMaxSpdNow * 0.80) or (gearMaxSpdNow * 0.90)
 				local reqHold = driftActiveState and (0.52 + math.min(currentGear - 1, 14) * 0.14) or (0.72 + math.min(currentGear - 1, 14) * 0.20)
 				if (not overlapCutActive) and gearHoldTimer >= reqHold and (absSpeed >= upshiftSpeedGate or rpmRaw >= effShiftRpmNow) and inThrot > 0.20 then
 					beginGearShift(currentGear + 1)
@@ -1760,10 +1785,14 @@ function DriftController.init()
 		local gearHardnessMult = 1 / (1 + math.max(0, currentGear - 1) * 0.25)
 		local ratioThrustMult = (0.42 + (curRatio / 2.68) * 0.44) * gearHardnessMult
 		local shiftCutMult = (shiftState ~= "none") and 0.08 or (1.0 + shiftKickPulse * 0.26 + flywheelDumpBoost * 0.22)
+		-- Drift atarken yan surtunmeden dolayi ivmelenme bir tik zorlasir (%12..%28)!
+		local driftDragRatio = math.clamp(math.abs(driftSlipRad) / math.rad(38), 0, 1)
+		local driftAccelMult = driftActiveState and (1 - driftDragRatio * 0.28) or 1.0
 		local driveAccel = stats.accel
 			* normTorqueFactor
 			* ratioThrustMult
 			* shiftCutMult
+			* driftAccelMult
 			* ((surgeActive and 1.48) or (nitroActive and 1.38) or 1.0)
 
 		local maxSpd = stats.topSpeed * speedBoostMult
@@ -1810,7 +1839,7 @@ function DriftController.init()
 				elseif revThrot > 0.05 then
 					fwdSpeedState = math.max(-52, fwdSpeedState - (stats.accel * 0.68 + 16) * revThrot * safeDt)
 				else
-					fwdSpeedState *= math.max(0, 1 - 1.9 * safeDt)
+					fwdSpeedState *= math.max(0, 1 - 0.65 * safeDt)
 				end
 			end
 		else
@@ -1837,8 +1866,10 @@ function DriftController.init()
 				end
 
 				if gThrot <= 0.06 then
-					local engineBraking = (0.34 + (curRatio / 2.68) * 0.48) * (1 - clutchValue)
-					fwdSpeedState *= math.max(0, 1 - engineBraking * safeDt)
+					-- Gaz birakildiginda araba aniden durmaz; gercekci ve akici sekilde uzun suzulur!
+					local engineBraking = (0.075 + (curRatio / 2.68) * 0.085) * (1 - clutchValue)
+					local driftScrub = driftActiveState and (0.09 * driftDragRatio) or 0
+					fwdSpeedState *= math.max(0, 1 - (engineBraking + driftScrub) * safeDt)
 				end
 			end
 		end
@@ -2051,18 +2082,110 @@ function DriftController.init()
 		end
 		DriftController.Telemetry.magnetLocked = magnetLocked
 
+		-- =========================================================================
+		-- 8. CARPMA EFEKTI + HIZ SIFIRLAMA + ETKI-TEPKI KUVVETI (NEWTON 3. YASA)
+		-- =========================================================================
+		crashCooldown = math.max(0, crashCooldown - safeDt)
+		crashShakeTimer = math.max(0, crashShakeTimer - safeDt)
+		if crashRecoilTimer > 0 then
+			crashRecoilTimer = math.max(0, crashRecoilTimer - safeDt)
+			crashRecoilVel *= math.max(0, 1 - 6.8 * safeDt)
+		else
+			crashRecoilVel = Vector3.zero
+		end
+
+		local carHalfLen = ((activeCarDef and activeCarDef.size.Z) or 15.6) * 0.5
+		if crashCooldown <= 0 and math.abs(fwdSpeedState) > 14 then
+			local dwCrash = workspace:FindFirstChild("DriftWorld")
+			local trackCrash = dwCrash and dwCrash:FindFirstChild("PremadeTrackModel", true)
+			if trackCrash then
+				local crp = RaycastParams.new()
+				crp.FilterType = Enum.RaycastFilterType.Include
+				crp.FilterDescendantsInstances = { trackCrash }
+				local probeDir = (fwdSpeedState >= 0) and chassis.CFrame.LookVector or -chassis.CFrame.LookVector
+				local probeFlat = Vector3.new(probeDir.X, 0, probeDir.Z)
+				if probeFlat.Magnitude > 0.05 then
+					probeFlat = probeFlat.Unit
+					local probeRight = chassis.CFrame.RightVector
+					local hitWall: RaycastResult? = nil
+					for _, latOff in ipairs({ 0, -2.4, 2.4 }) do
+						local orig = chassis.Position + Vector3.new(0, 0.85, 0) + probeRight * latOff
+						local r = workspace:Raycast(orig, probeFlat * (carHalfLen + 1.35), crp)
+						if r and r.Instance and r.Instance.CanCollide and r.Normal.Y < 0.58 then
+							if not hitWall or r.Distance < hitWall.Distance then
+								hitWall = r
+							end
+						end
+					end
+					if hitWall then
+						local impactSpd = math.abs(fwdSpeedState)
+						-- 1) HIZI ANINDA SIFIRLA!
+						fwdSpeedState = 0
+						-- 2) ETKI-TEPKI KUVVETI (Duvar normali yonunde ters sicrama!)
+						local nFlat = Vector3.new(hitWall.Normal.X, 0, hitWall.Normal.Z)
+						nFlat = (nFlat.Magnitude > 0.05) and nFlat.Unit or (-probeFlat)
+						local bounceMag = math.clamp(impactSpd * 0.36, 9, 34)
+						crashRecoilVel = nFlat * bounceMag
+						crashRecoilTimer = 0.30
+						crashCooldown = 0.38
+						crashShakeTimer = math.clamp(impactSpd / 110, 0.16, 0.42)
+						driftSlipVel = 0
+						driftSlipRad *= 0.25
+						if comboScore > 120 and DriftController.BlurState.shieldTimer <= 0 then
+							commitCombo(true)
+						end
+						-- 3) CARPMA EFEKTI (Kivilcim patlamasi + sok halkasi + tok carpma sesi!)
+						pcall(function()
+							local fx = Instance.new("Part")
+							fx.Name = "CrashSparkBurst"
+							fx.Size = Vector3.new(0.4, 0.4, 0.4)
+							fx.Position = hitWall.Position + hitWall.Normal * 0.35
+							fx.Anchored = true
+							fx.CanCollide = false
+							fx.Transparency = 1
+							fx.Parent = workspace
+
+							local sparks = Instance.new("ParticleEmitter")
+							sparks.Color = ColorSequence.new(Color3.fromRGB(255, 224, 96), Color3.fromRGB(255, 78, 22))
+							sparks.LightEmission = 1
+							sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0) })
+							sparks.Lifetime = NumberRange.new(0.22, 0.48)
+							sparks.Speed = NumberRange.new(18, 46)
+							sparks.SpreadAngle = Vector2.new(85, 85)
+							sparks.Acceleration = Vector3.new(0, -68, 0)
+							sparks.EmissionDirection = Enum.NormalId.Top
+							sparks.Rate = 0
+							sparks.Parent = fx
+							sparks:Emit(math.clamp(math.floor(impactSpd * 0.35), 14, 38))
+
+							if not DriftController.SoundMuted then
+								local snd = Instance.new("Sound")
+								snd.SoundId = "rbxassetid://9114223166"
+								snd.Volume = math.clamp(impactSpd / 160, 0.22, 0.55)
+								snd.PlaybackSpeed = 0.85 + math.random() * 0.22
+								snd.Parent = fx
+								snd:Play()
+							end
+							spawnBlurPulseRing(CFrame.new(hitWall.Position + hitWall.Normal * 0.25), Color3.fromRGB(255, 162, 42), math.clamp(impactSpd * 0.14, 7, 16))
+							game:GetService("Debris"):AddItem(fx, 0.9)
+						end)
+					end
+				end
+			end
+		end
+
 		local actualVel = chassis.AssemblyLinearVelocity
 		local actualFlatSpeed = Vector3.new(actualVel.X, 0, actualVel.Z).Magnitude
 		if DriftController.BlurState.shieldTimer <= 0 and (lastSpeed - actualFlatSpeed) > (GameConfig.WALL_HIT_IMPULSE * 1.8) and comboScore > 200 and not guide.onRoad then
 			commitCombo(true)
-			fwdSpeedState = actualFlatSpeed * math.sign(fwdSpeedState)
+			fwdSpeedState = 0
 		end
 		lastSpeed = math.abs(fwdSpeedState)
 
 		-- =========================================================================
-		-- 8. 3D ZEMIN UYUMLU HIZ + GERCEKCI PORSCHE SQUAT / DIVE / VITES DARBESI
+		-- 9. 3D ZEMIN UYUMLU HIZ + GERCEKCI PORSCHE SQUAT / DIVE / VITES DARBESI
 		-- =========================================================================
-		local desiredHorizontal = flatTravelDir * fwdSpeedState + lateralMagnetVec
+		local desiredHorizontal = flatTravelDir * fwdSpeedState + lateralMagnetVec + crashRecoilVel
 		local linVel = chassis:FindFirstChild("DriftVelocity") :: LinearVelocity?
 		local bodyAlign = chassis:FindFirstChild("BodyAlign") :: AlignOrientation?
 
