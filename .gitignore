@@ -1,0 +1,15 @@
+# Roblox Studio & build outputs
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+
+# Large third-party premade track binaries (295 MB total; see README.md)
+assets/PremadeMaps/*.rbxmx
+
+# Local CLI tools & OS files
+tools/bin/
+.DS_Store
+__pycache__/
+*.pyc

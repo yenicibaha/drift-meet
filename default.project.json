@@ -1,0 +1,72 @@
+{
+  "name": "DriftMeet",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$properties": {
+        "Gravity": 196.2,
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 256,
+        "StreamingTargetRadius": 1800,
+        "FallenPartsDestroyHeight": -5000
+      },
+      "DriftWorld": {
+        "$path": "assets/DriftWorld.rbxmx"
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Brightness": 0.88,
+        "ClockTime": 22.0,
+        "Ambient": [0.12, 0.15, 0.25],
+        "OutdoorAmbient": [0.18, 0.22, 0.35],
+        "ColorShift_Top": [0.15, 0.20, 0.38],
+        "ColorShift_Bottom": [0.06, 0.07, 0.15],
+        "EnvironmentDiffuseScale": 0.42,
+        "EnvironmentSpecularScale": 0.72,
+        "ExposureCompensation": -0.12,
+        "GlobalShadows": true,
+        "FogColor": [0.04, 0.05, 0.10],
+        "FogStart": 420,
+        "FogEnd": 2400
+      }
+    },
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "CarTemplates": {
+        "$path": "assets/CarTemplates.rbxmx"
+      },
+      "PremadeMaps": {
+        "$path": "assets/PremadeMaps"
+      },
+      "PremadeUI": {
+        "$path": "assets/PremadeUI"
+      },
+      "PremadeCars": {
+        "$path": "assets/PremadeCars"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "CharacterWalkSpeed": 18
+      },
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+    "TextChatService": {
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    }
+  }
+}
