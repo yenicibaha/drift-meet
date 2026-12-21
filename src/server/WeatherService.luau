@@ -27,24 +27,24 @@ end
 
 local function applyLighting()
 	if WeatherService.isRainyMeetActive() then
-		Lighting.ClockTime = 23.4
-		Lighting.Brightness = 0.48
-		Lighting.ExposureCompensation = -0.16
-		Lighting.FogColor = Color3.fromRGB(8, 8, 22)
-		Lighting.FogStart = 320
-		Lighting.FogEnd = 1850
+		Lighting.ClockTime = 23.2
+		Lighting.Brightness = 0.58
+		Lighting.ExposureCompensation = -0.10
+		Lighting.FogColor = Color3.fromRGB(9, 10, 24)
+		Lighting.FogStart = 340
+		Lighting.FogEnd = 1950
 	elseif isRaining then
-		Lighting.ClockTime = 22.6
-		Lighting.Brightness = 0.55
-		Lighting.ExposureCompensation = -0.15
-		Lighting.FogColor = Color3.fromRGB(7, 10, 22)
+		Lighting.ClockTime = 22.4
+		Lighting.Brightness = 0.65
+		Lighting.ExposureCompensation = -0.08
+		Lighting.FogColor = Color3.fromRGB(8, 11, 24)
 		Lighting.FogStart = 420
-		Lighting.FogEnd = 2250
+		Lighting.FogEnd = 2400
 	else
 		Lighting.ClockTime = 21.8
-		Lighting.Brightness = 0.62
-		Lighting.ExposureCompensation = -0.13
-		Lighting.FogColor = Color3.fromRGB(11, 13, 28)
+		Lighting.Brightness = 0.72
+		Lighting.ExposureCompensation = -0.06
+		Lighting.FogColor = Color3.fromRGB(12, 14, 30)
 		Lighting.FogStart = 460
 		Lighting.FogEnd = 2500
 	end

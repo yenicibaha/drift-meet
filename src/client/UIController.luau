@@ -5,9 +5,12 @@
 -- 2) ACIK HARITA SURUS HUD: Ultra-sade cuzdan, duvarsiz sirali Checkpoint sayaci (CP 1/10),
 --    minimal Porsche kadrani, Multiplayer Yaris ve tek tikla "🏠 Lobi" donus butonu.
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -29,6 +32,103 @@ local WeatherFXController = require(script.Parent:WaitForChild("WeatherFXControl
 local UIController = {}
 
 local LOBBY_PODIUM_POS = Vector3.new(0, 3801.65, 12000)
+local LOBBY_DISK_TOP_Y = 3800.80 -- TurntableDisk ust yuzeyi (3800 + 0.25 + 1.1/2)
+local lobbyPreviewOffsetY = 0.95
+local chatOpen = false
+local chatToggleBtn: TextButton? = nil
+local showroomLightFolder: Folder? = nil
+
+local function setChatVisible(visible: boolean)
+	chatOpen = visible
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, visible)
+	end)
+	pcall(function()
+		local cwc = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+		if cwc then
+			cwc.Enabled = visible
+		end
+		local cib = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+		if cib then
+			cib.Enabled = visible
+		end
+	end)
+	if chatToggleBtn then
+		chatToggleBtn.BackgroundColor3 = visible and Color3.fromRGB(0, 148, 210) or Color3.fromRGB(26, 34, 52)
+	end
+end
+
+local function ensureShowroomLights(active: boolean)
+	if active then
+		if not showroomLightFolder or not showroomLightFolder.Parent then
+			local f = Instance.new("Folder")
+			f.Name = "LocalShowroomLights"
+			f.Parent = workspace
+			for _, spec in ipairs({
+				{ pos = Vector3.new(-10, 3812, 12010), col = Color3.fromRGB(224, 240, 255), br = 2.4, rng = 48 },
+				{ pos = Vector3.new(10, 3812, 12008), col = Color3.fromRGB(255, 224, 242), br = 2.0, rng = 48 },
+				{ pos = Vector3.new(0, 3814, 11988), col = Color3.fromRGB(205, 242, 255), br = 2.2, rng = 48 },
+			}) do
+				local lp = Instance.new("Part")
+				lp.Size = Vector3.new(0.2, 0.2, 0.2)
+				lp.Position = spec.pos
+				lp.Anchored = true
+				lp.CanCollide = false
+				lp.CastShadow = false
+				lp.Transparency = 1
+				lp.Parent = f
+				local pl = Instance.new("PointLight")
+				pl.Color = spec.col
+				pl.Brightness = spec.br
+				pl.Range = spec.rng
+				pl.Shadows = false
+				pl.Parent = lp
+			end
+			showroomLightFolder = f
+		end
+	else
+		if showroomLightFolder then
+			showroomLightFolder:Destroy()
+			showroomLightFolder = nil
+		end
+	end
+end
+
+-- Ana menu isigi ANINDA (kare 0'da!) acilir; piste cikinca dengeli gece neon yarisi isigi devreye girer!
+local function applyClientLightingPreset(lobbyNow: boolean)
+	ensureShowroomLights(lobbyNow)
+	if lobbyNow then
+		Lighting.ClockTime = 21.8
+		Lighting.Brightness = 1.15
+		Lighting.Ambient = Color3.fromRGB(92, 102, 132)
+		Lighting.OutdoorAmbient = Color3.fromRGB(112, 124, 156)
+		Lighting.ExposureCompensation = 0.05
+		Lighting.FogColor = Color3.fromRGB(12, 16, 30)
+		Lighting.FogStart = 600
+		Lighting.FogEnd = 4000
+		local bloom = Lighting:FindFirstChild("DriftBloom") :: BloomEffect?
+		if bloom then
+			bloom.Intensity = 0.34
+			bloom.Size = 18
+			bloom.Threshold = 1.15
+		end
+	else
+		Lighting.ClockTime = 22.4
+		Lighting.Brightness = 0.65
+		Lighting.Ambient = Color3.fromRGB(28, 34, 62)
+		Lighting.OutdoorAmbient = Color3.fromRGB(38, 46, 78)
+		Lighting.ExposureCompensation = -0.08
+		Lighting.FogColor = Color3.fromRGB(8, 11, 24)
+		Lighting.FogStart = 420
+		Lighting.FogEnd = 2400
+		local bloom = Lighting:FindFirstChild("DriftBloom") :: BloomEffect?
+		if bloom then
+			bloom.Intensity = 0.48
+			bloom.Size = 20
+			bloom.Threshold = 1.08
+		end
+	end
+end
 
 local LocalPlayer = Players.LocalPlayer
 local profile: any = nil
@@ -350,14 +450,24 @@ local function refreshLobbyCarPreview()
 	destroyLobbyPreview()
 	lobbyPreviewKey = key
 
-	local cf = CFrame.new(LOBBY_PODIUM_POS) * CFrame.Angles(0, lobbyTurntableYaw, 0)
+	local baseY = LOBBY_DISK_TOP_Y + 2.0
+	local cf = CFrame.new(LOBBY_PODIUM_POS.X, baseY, LOBBY_PODIUM_POS.Z) * CFrame.Angles(0, lobbyTurntableYaw, 0)
 	local m = CarBuilder.buildCar(carId, curMods, cf, nil, true)
 	m.Name = "LocalLobbyPreviewPorsche"
 	m.Parent = workspace
+
+	-- Aracin gercek tekerlek alt noktasini olcup TurntableDisk ustune milimetrik oturt (asla yerin icine girmez!)
+	local bbCF, bbSize = m:GetBoundingBox()
+	local bottomY = bbCF.Position.Y - bbSize.Y * 0.5
+	local pivotY = m:GetPivot().Position.Y
+	lobbyPreviewOffsetY = (pivotY - bottomY) + 0.04
+	m:PivotTo(CFrame.new(LOBBY_PODIUM_POS.X, LOBBY_DISK_TOP_Y + lobbyPreviewOffsetY, LOBBY_PODIUM_POS.Z) * CFrame.Angles(0, lobbyTurntableYaw, 0))
 	lobbyPreviewCar = m
 end
 
 local function updateModeVisibility()
+	applyClientLightingPreset(inLobby)
+	setChatVisible(false) -- Mac/menu sirasinda Roblox otomatik translate sohbet penceresi HUD'u kapatmasin!
 	if lobbyRoot then
 		lobbyRoot.Visible = inLobby
 	end
@@ -1880,9 +1990,9 @@ function UIController.init()
 	helpStrip.Parent = dRoot
 	Instance.new("UICorner", helpStrip).CornerRadius = UDim.new(1, 0)
 
-	-- Sol-Alt Minimal 5'li Surus Cubugu (Cocuk dostu!)
+	-- Sol-Alt Surus Cubugu (Cocuk dostu + 💬 sohbet/translate ac-kapa butonu!)
 	local driveDock = Instance.new("Frame")
-	driveDock.Size = UDim2.fromOffset(338, 40)
+	driveDock.Size = UDim2.fromOffset(386, 40)
 	driveDock.Position = UDim2.new(0, 14, 1, -54)
 	driveDock.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 	driveDock.BackgroundTransparency = 0.20
@@ -1902,7 +2012,12 @@ function UIController.init()
 	makeButton("🎁 Odul", driveDock, UDim2.fromOffset(66, 28), UDim2.fromOffset(216, 6), Color3.fromRGB(26, 34, 52), nil, 11).MouseButton1Click:Connect(function()
 		toggleDrawer("rewards")
 	end)
-	makeButton("⚙️", driveDock, UDim2.fromOffset(44, 28), UDim2.fromOffset(286, 6), Color3.fromRGB(26, 34, 52), nil, 12).MouseButton1Click:Connect(function()
+	local cBtn = makeButton("💬", driveDock, UDim2.fromOffset(44, 28), UDim2.fromOffset(286, 6), Color3.fromRGB(26, 34, 52), nil, 12)
+	cBtn.MouseButton1Click:Connect(function()
+		setChatVisible(not chatOpen)
+	end)
+	chatToggleBtn = cBtn
+	makeButton("⚙️", driveDock, UDim2.fromOffset(44, 28), UDim2.fromOffset(334, 6), Color3.fromRGB(26, 34, 52), nil, 12).MouseButton1Click:Connect(function()
 		toggleDrawer("settings")
 	end)
 
@@ -2232,6 +2347,13 @@ function UIController.init()
 	updateDrawerPlacement()
 	updateModeVisibility()
 
+	-- Sunucu hava durumu guncellemesi lobiyi karartmasin!
+	Remotes.getEvent("WeatherUpdated").OnClientEvent:Connect(function()
+		if inLobby then
+			applyClientLightingPreset(true)
+		end
+	end)
+
 	-- Canli Lobi 360° Interaktif Orbit Kamerasi + Surus Telemetri Dongusu
 	RunService.RenderStepped:Connect(function(dt)
 		local tel = DriftController.Telemetry
@@ -2256,12 +2378,12 @@ function UIController.init()
 				lobbyOrbitYaw += dt * 0.24
 			end
 			if lobbyPreviewCar and lobbyPreviewCar.Parent then
-				lobbyPreviewCar:PivotTo(CFrame.new(LOBBY_PODIUM_POS) * CFrame.Angles(0, lobbyTurntableYaw, 0))
+				lobbyPreviewCar:PivotTo(CFrame.new(LOBBY_PODIUM_POS.X, LOBBY_DISK_TOP_Y + lobbyPreviewOffsetY, LOBBY_PODIUM_POS.Z) * CFrame.Angles(0, lobbyTurntableYaw, 0))
 			end
 			local cam = workspace.CurrentCamera
 			if cam and not PhotoModeController.isOpen() then
 				cam.CameraType = Enum.CameraType.Scriptable
-				local pivot = LOBBY_PODIUM_POS + Vector3.new(0, 1.18, 0)
+				local pivot = Vector3.new(LOBBY_PODIUM_POS.X, LOBBY_DISK_TOP_Y + lobbyPreviewOffsetY + 0.9, LOBBY_PODIUM_POS.Z)
 				local cosP = math.cos(lobbyOrbitPitch)
 				local offset = Vector3.new(
 					math.sin(lobbyOrbitYaw) * cosP * lobbyOrbitDist,

@@ -79,17 +79,17 @@ end
 -- Saf Neon Gece Yarisi Atmosferi (Beyaz projektor yok — pist dogrudan neonlarla aydinlanir!)
 local function setupBlurLighting(clockTime: number, accentCol: Color3)
 	Lighting.ClockTime = math.clamp(clockTime or 22.4, 21.4, 23.6)
-	Lighting.Brightness = 0.55
-	Lighting.Ambient = Color3.fromRGB(22, 26, 48)
-	Lighting.OutdoorAmbient = Color3.fromRGB(32, 38, 66)
-	Lighting.ExposureCompensation = -0.15
-	Lighting.ColorShift_Top = Color3.fromRGB(26, 34, 72)
-	Lighting.ColorShift_Bottom = accentCol:Lerp(Color3.fromRGB(16, 14, 34), 0.65)
-	Lighting.FogColor = Color3.fromRGB(7, 10, 22)
+	Lighting.Brightness = 0.65
+	Lighting.Ambient = Color3.fromRGB(28, 34, 62)
+	Lighting.OutdoorAmbient = Color3.fromRGB(38, 46, 78)
+	Lighting.ExposureCompensation = -0.08
+	Lighting.ColorShift_Top = Color3.fromRGB(30, 38, 82)
+	Lighting.ColorShift_Bottom = accentCol:Lerp(Color3.fromRGB(18, 16, 38), 0.65)
+	Lighting.FogColor = Color3.fromRGB(8, 11, 24)
 	Lighting.FogStart = 420
 	Lighting.FogEnd = 2400
 	Lighting.GlobalShadows = true
-	Lighting.EnvironmentDiffuseScale = 0.36
+	Lighting.EnvironmentDiffuseScale = 0.42
 	Lighting.EnvironmentSpecularScale = 0.80
 
 	local bloom = Lighting:FindFirstChild("DriftBloom") :: BloomEffect?
@@ -99,9 +99,9 @@ local function setupBlurLighting(clockTime: number, accentCol: Color3)
 		bloom.Parent = Lighting
 	end
 	if bloom then
-		bloom.Intensity = 0.56
-		bloom.Size = 24
-		bloom.Threshold = 1.05
+		bloom.Intensity = 0.48
+		bloom.Size = 20
+		bloom.Threshold = 1.08
 	end
 
 	local cc = Lighting:FindFirstChild("DriftColorCorrection") :: ColorCorrectionEffect?
@@ -255,17 +255,15 @@ local function buildLobbyStudio(world: Instance)
 	end
 
 	for _, xOff in ipairs({ -11, 0, 11 }) do
-		local strip = makeBlock("StudioSoftbox", Vector3.new(2.0, 0.35, 38), CFrame.new(o + Vector3.new(xOff, 21.8, 0)), Color3.fromRGB(220, 236, 255), Enum.Material.Neon, lobby)
+		local strip = makeBlock("StudioSoftbox", Vector3.new(2.0, 0.35, 38), CFrame.new(o + Vector3.new(xOff, 21.8, 0)), Color3.fromRGB(228, 240, 255), Enum.Material.Neon, lobby)
 		strip.CanCollide = false
 		strip.CastShadow = false
-		if xOff == 0 then
-			local sl = Instance.new("PointLight")
-			sl.Color = Color3.fromRGB(214, 234, 255)
-			sl.Brightness = 1.35
-			sl.Range = 60
-			sl.Shadows = true
-			sl.Parent = strip
-		end
+		local sl = Instance.new("PointLight")
+		sl.Color = Color3.fromRGB(224, 238, 255)
+		sl.Brightness = (xOff == 0) and 1.85 or 1.35
+		sl.Range = 60
+		sl.Shadows = (xOff == 0)
+		sl.Parent = strip
 	end
 
 	makeHoloBanner(
