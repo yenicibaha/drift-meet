@@ -58,10 +58,10 @@ GameConfig.BASE_GARAGE_SLOTS = 4
 GameConfig.EXTRA_GARAGE_SLOTS_PASS = 10
 GameConfig.MAX_CLONED_SLOTS = 20
 
--- Drift matematigi (Yariya indirilmis tok hiz ve -%30 azaltilmis kontrollu drift oranina gore kalibre edildi)
+-- Drift matematigi (Hafif acili mikro-driftler + gercekci ters aci geri tepme destegi)
 GameConfig.MIN_DRIFT_SPEED = 14 -- studs/s
-GameConfig.MIN_DRIFT_ANGLE_DEG = 11
-GameConfig.MAX_DRIFT_ANGLE_DEG = 58
+GameConfig.MIN_DRIFT_ANGLE_DEG = 7
+GameConfig.MAX_DRIFT_ANGLE_DEG = 46
 GameConfig.COMBO_GRACE_TIME = 2.6 -- sn
 GameConfig.WALL_HIT_IMPULSE = 22 -- bu hiz dususu combo kirar
 GameConfig.SCORE_TO_CASH_RATIO = 0.11 -- 1000 skor ~= $110 temel nakit

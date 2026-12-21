@@ -139,6 +139,7 @@ local photoModeLocked = false
 local travelYaw = 0
 local bodyYaw = 0
 local driftSlipRad = 0
+local driftSlipVel = 0
 local driftActiveState = false
 local driftSide = 0
 local hardSteerTimer = 0
@@ -792,6 +793,7 @@ local function attachCar(seat: VehicleSeat)
 	bodyYaw = math.atan2(-look.X, -look.Z)
 	travelYaw = bodyYaw
 	driftSlipRad = 0
+	driftSlipVel = 0
 	driftActiveState = false
 	driftSide = 0
 	smoothedSteer = 0
@@ -1859,11 +1861,18 @@ function DriftController.init()
 			bodyYaw = wrapAngle(bodyYaw + donutSpin)
 			travelYaw = bodyYaw
 			driftSlipRad = 0
+			driftSlipVel = 0
 		elseif fwdSpeedState >= 18 then
-			local maxAngleRad = math.rad(math.clamp(28 + carSlip * 30, 36, 54))
-			-- A ve D tuslariyla aci YAVAS, AKICI ve TAM SENIN ISTEDIGIN KADAR artar!
-			local manualAngleSpeedRad = math.rad(28 + carSlip * 18) * (handbrake and 1.28 or 1.0)
-			if wantsDriftStart then
+			-- Gercekci maksimum aci (34°..44° — asiri yengec yurumesi yok!)
+			local maxAngleRad = math.rad(math.clamp(28 + carSlip * 18, 34, 44))
+			local speedNorm = math.clamp((fwdSpeedState - 16) / 56, 0, 1)
+			local absSteer = math.abs(steer)
+			-- Hafif dokunuslarla AZ AZ yanlayabilmek icin yumusak ustel direksiyon egrisi!
+			local steerCurve = math.sign(steer) * (absSteer ^ 1.35)
+
+			-- Kucuk acili gaz/direksiyon driftleri de dogal olarak tetiklenir (micro-drift destegi)
+			local gentlePowerSlide = (absSteer > 0.22 and gThrot > 0.35 and fwdSpeedState > 26)
+			if wantsDriftStart or gentlePowerSlide then
 				if not driftActiveState then
 					driftActiveState = true
 					driftSide = (steer >= 0) and 1 or -1
@@ -1871,44 +1880,73 @@ function DriftController.init()
 				end
 			end
 
+			local targetSlipRad = 0
+			if handbrake then
+				local hbDir = (absSteer > 0.08) and math.sign(steer) or ((driftSide ~= 0) and driftSide or 1)
+				local hbAmt = math.max(0.52, absSteer)
+				targetSlipRad = hbDir * maxAngleRad * math.min(0.95, 0.58 + hbAmt * 0.38) * math.clamp(speedNorm + 0.35, 0.4, 1)
+			elseif driftActiveState then
+				-- Gaz + direksiyona orantili aci: hafif dokunusta 5°..14°, tam turda 24°..34°!
+				local throttleDrive = math.clamp(0.28 + gThrot * 0.72, 0.28, 1.0)
+				local driftScale = 0.78 * (0.78 + carSlip * 0.28)
+				targetSlipRad = steerCurve * maxAngleRad * driftScale * throttleDrive * math.clamp(speedNorm + 0.25, 0.35, 1.0)
+				if absSteer > 0.14 and math.abs(targetSlipRad) > math.rad(4) then
+					driftSide = (steer >= 0) and 1 or -1
+				end
+			else
+				-- Normal duz/hafif virajda ufak arka esneme (2°..6°)
+				targetSlipRad = steerCurve * math.rad(6.5) * speedNorm
+			end
+
+			-- Yay-Sonumleyici (Underdamped Spring-Damper) Arka Aks Dinamigi:
+			-- Birakinca veya ters yone kirinca arka takim dogal ataletle 0°'i gecip TERS ACIYA GERI TEPER (~%22-28 recoil)!
+			local isCounterFlick = (driftSlipRad * steer < -0.02) and (math.abs(driftSlipRad) > math.rad(5))
+			local isReleasing = (absSteer < 0.10 and not handbrake) or (gThrot < 0.12 and math.abs(driftSlipRad) > math.rad(8) and not handbrake)
+			local springK = 15.0
+			local dampC = 5.4 -- Kontrollu tutus (zeta ~0.70) — istedigin kucuk aciyi rahat tut!
+			if isCounterFlick then
+				springK = 36.0
+				dampC = 4.3 -- Keskin gecis ve gercekci ters aciya savrulma (zeta ~0.36)
+			elseif isReleasing then
+				springK = 28.0
+				dampC = 4.5 -- Gaz/direksiyon birakinca dogal ters aci geri tepmesi (zeta ~0.42 -> ~%23 recoil!)
+			elseif handbrake then
+				springK = 19.0
+				dampC = 5.2
+			end
+
+			local slipAccel = (targetSlipRad - driftSlipRad) * springK - driftSlipVel * dampC
+			driftSlipVel = math.clamp(driftSlipVel + slipAccel * safeDt, -math.rad(195), math.rad(195))
+			driftSlipRad += driftSlipVel * safeDt
+
+			-- Maksimum fiziksel aci limiti ve duvar sekmesi engelleme
+			if driftSlipRad > maxAngleRad then
+				driftSlipRad = maxAngleRad
+				if driftSlipVel > 0 then driftSlipVel = -driftSlipVel * 0.18 end
+			elseif driftSlipRad < -maxAngleRad then
+				driftSlipRad = -maxAngleRad
+				if driftSlipVel < 0 then driftSlipVel = -driftSlipVel * 0.18 end
+			end
+
+			-- Drift tamamen sonumlenince temiz kapat (geri tepme bitince)
+			if driftActiveState and not handbrake and absSteer < 0.08 and math.abs(driftSlipRad) < math.rad(2.4) and math.abs(driftSlipVel) < math.rad(14) then
+				straightExitTimer += safeDt
+				if straightExitTimer > 0.18 then
+					driftActiveState = false
+					driftSlipRad = 0
+					driftSlipVel = 0
+				end
+			else
+				straightExitTimer = 0
+			end
+
 			if driftActiveState then
-				-- Oyuncu A/D basili tuttugu surece aci yavasca artar; birakinca secilen aciyi NAZIKCE korur!
-				if math.abs(rawSteer) > 0.08 then
-					local desiredDelta = steer * manualAngleSpeedRad * safeDt
-					driftSlipRad = math.clamp(driftSlipRad + desiredDelta, -maxAngleRad, maxAngleRad)
-					if math.abs(driftSlipRad) > math.rad(4) then
-						driftSide = (driftSlipRad >= 0) and 1 or -1
-					end
-					straightExitTimer = 0
-				elseif not handbrake then
-					-- A/D birakildiysa cok yavas ve kontrollu sekilde toparla
-					local relaxRate = math.rad(gThrot > 0.25 and 6.5 or 14.0) * safeDt
-					if math.abs(driftSlipRad) <= relaxRate then
-						driftSlipRad = 0
-						straightExitTimer += safeDt
-						if straightExitTimer > 0.25 then
-							driftActiveState = false
-						end
-					else
-						driftSlipRad -= math.sign(driftSlipRad) * relaxRate
-					end
-				end
-
-				-- Tersi yone basip duzeltince drift yumusakca biter
-				if math.abs(driftSlipRad) < math.rad(3.5) and not handbrake then
-					straightExitTimer += safeDt
-					if straightExitTimer > 0.22 then
-						driftActiveState = false
-					end
-				end
-
-				local driftTurnInput = steer * 0.62 + (driftSlipRad / math.max(0.25, maxAngleRad)) * 0.26
-				local speedTurnScale = math.clamp(fwdSpeedState / 46, 0.40, 0.96)
+				local driftTurnInput = steer * 0.58 + (driftSlipRad / math.max(0.25, maxAngleRad)) * 0.28
+				local speedTurnScale = math.clamp(fwdSpeedState / 46, 0.38, 0.96)
 				local turnDelta = driftTurnInput * stats.turnRate * 0.68 * speedTurnScale * frontWeightBite * safeDt
 				travelYaw = wrapAngle(travelYaw + turnDelta)
 				latGSmooth += (math.clamp(driftTurnInput * (absSpeed / 76), -1.4, 1.4) - latGSmooth) * math.min(1, safeDt * 6.5)
 			else
-				driftSlipRad += (0 - driftSlipRad) * math.min(1, safeDt * 4.5)
 				local gripTurnScale = math.clamp(fwdSpeedState / 36, 0.28, 0.94)
 				local turnDelta = steer * stats.turnRate * 0.70 * gripTurnScale * frontWeightBite * safeDt
 				travelYaw = wrapAngle(travelYaw + turnDelta)
@@ -1918,6 +1956,7 @@ function DriftController.init()
 			bodyYaw = wrapAngle(travelYaw + driftSlipRad)
 		else
 			driftActiveState = false
+			driftSlipVel *= math.max(0, 1 - 12 * safeDt)
 			driftSlipRad += (0 - driftSlipRad) * math.min(1, safeDt * 11)
 			latGSmooth += (0 - latGSmooth) * math.min(1, safeDt * 8)
 			if math.abs(fwdSpeedState) > 0.8 then
