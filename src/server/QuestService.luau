@@ -91,8 +91,14 @@ function QuestService.init()
 			local carId = prof.ActiveCar or "Weissach944"
 			prof.CarMods[carId] = prof.CarMods[carId] or ModCatalog.getDefaultMods()
 			prof.CarMods[carId][picked.kind] = picked.itemId
-			VehicleService.spawnCar(player, carId, nil, true)
-			Remotes.getEvent("Notify"):FireClient(player, "MODIFIYE HAZIR!", picked.label .. " ucretsiz takildi!", Color3.fromRGB(255, 65, 175))
+			-- Surucuyu arabadan INDIRMEDEN mevcut araca canli uygula!
+			local appliedLive = VehicleService.applyLiveMod(player, picked.kind, picked.itemId)
+			if not appliedLive then
+				-- Oyuncu zaten lobideyse / araci yoksa sadece profile kaydedilir
+				Remotes.getEvent("Notify"):FireClient(player, "MODIFIYE HAZIR!", picked.label .. " garajina eklendi!", Color3.fromRGB(255, 65, 175))
+			else
+				Remotes.getEvent("Notify"):FireClient(player, "MODIFIYE TAKILDI!", picked.label .. " aracina canli uygulandi!", Color3.fromRGB(255, 65, 175))
+			end
 			DataService.syncClient(player)
 		elseif step > (prof.FTUEStep or 1) and step <= 4 then
 			prof.FTUEStep = step

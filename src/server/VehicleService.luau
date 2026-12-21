@@ -88,6 +88,61 @@ function VehicleService.getAllCars(): { [number]: Model }
 	return activeCars
 end
 
+-- Surus sirasinda oyuncuyu ARABADAN INDIRMEDEN modifiye (jant / egzoz alevi / neon) canli uygular!
+function VehicleService.applyLiveMod(player: Player, kind: string, itemId: string): boolean
+	local car = VehicleService.getPlayerCar(player)
+	if not car then
+		return false
+	end
+	if kind == "rim" then
+		local rimDef = ModCatalog.RIMS_BY_ID[itemId]
+		if not rimDef then
+			return false
+		end
+		for _, d in ipairs(car:GetDescendants()) do
+			if d:IsA("BasePart") then
+				local ln = string.lower(d.Name)
+				if string.find(ln, "rimbarrel") or string.find(ln, "riminner") or string.find(ln, "spoke") or d.Name == "Rim" then
+					if not string.find(ln, "sw_") then
+						d.Color = rimDef.color
+						d.Material = rimDef.neon and Enum.Material.Neon or Enum.Material.Metal
+					end
+				end
+			end
+		end
+		return true
+	elseif kind == "flame" then
+		local flameDef = ModCatalog.FLAMES_BY_ID[itemId]
+		if not flameDef then
+			return false
+		end
+		for _, d in ipairs(car:GetDescendants()) do
+			if d:IsA("ParticleEmitter") and d.Name == "ExhaustFlame" then
+				d.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, flameDef.color1),
+					ColorSequenceKeypoint.new(1, flameDef.color2),
+				})
+			end
+		end
+		return true
+	elseif kind == "neon" then
+		local neonDef = ModCatalog.NEONS_BY_ID[itemId]
+		if not neonDef then
+			return false
+		end
+		for _, d in ipairs(car:GetDescendants()) do
+			if d:IsA("BasePart") and (d:GetAttribute("IsUnderglow") or string.find(d.Name, "UnderglowBar")) then
+				d.Color = neonDef.color
+			elseif d:IsA("PointLight") and d.Name == "UnderglowLight" then
+				d.Color = neonDef.color
+			end
+		end
+		car:SetAttribute("RGBNeon", neonDef.rgb == true)
+		return true
+	end
+	return false
+end
+
 -- Cok oyunculuda araclarin ust uste binmemesi icin en yakin bos 24'lu grid noktasini sec!
 function VehicleService.getFreeTrackSpawnCFrame(excludePlayer: Player?): CFrame
 	local occupied: { Vector3 } = {}

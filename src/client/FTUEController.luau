@@ -51,7 +51,7 @@ function FTUEController.init()
 	hdr.Size = UDim2.new(1, -16, 0, 22)
 	hdr.Position = UDim2.fromOffset(8, 6)
 	hdr.BackgroundTransparency = 1
-	hdr.Text = "ILK DRIFT ODULU — UCRETSIZ PARCA SEC:"
+	hdr.Text = "🎁 İLK DRIFT ÖDÜLÜ (Anında Takılır!):"
 	hdr.TextColor3 = Color3.fromRGB(235, 242, 255)
 	hdr.Font = Enum.Font.GothamBlack
 	hdr.TextSize = 12

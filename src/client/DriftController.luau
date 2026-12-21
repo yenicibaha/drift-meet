@@ -149,6 +149,8 @@ local prevFwdSpeed = 0
 local smoothedSteer = 0
 local inThrot = 0
 local inBrake = 0
+local brakePressure = 0 -- Gercekci kademeli fren pedali basinci (0..1)
+local camReverseBlend = 0 -- Geri geri giderken (S birakilsa bile!) onden gosteren kamera gecisi
 local tireVolSmooth = 0
 local airborneVelY = 0
 local smoothedGroundNormal = Vector3.new(0, 1, 0)
@@ -799,6 +801,8 @@ local function attachCar(seat: VehicleSeat)
 	smoothedSteer = 0
 	inThrot = 0
 	inBrake = 0
+	brakePressure = 0
+	camReverseBlend = 0
 	hardSteerTimer = 0
 	straightExitTimer = 0
 	smoothedGroundNormal = Vector3.new(0, 1, 0)
@@ -1198,18 +1202,34 @@ local function updateCamera(_car: Model, chassis: BasePart, moveDir3D: Vector3, 
 		cam.CFrame = CFrame.lookAt(hoodPos, target)
 		cam.FieldOfView = 75 + math.clamp(speed / 11, 0, 14) + camShiftPunch
 	else
-		-- Hiz Hissettiren + Vites Gecis Darbeli Sinematik Takip Kamerasi!
+		-- Hiz Hissettiren + Vites Gecis Darbeli + Geri Giderken Otomatik Onden Gosteren Takip Kamerasi!
 		cam.CameraType = Enum.CameraType.Scriptable
 		local baseDist = (cameraMode == 2) and 15.2 or 20.8
 		local dist = baseDist + math.clamp(longGSmooth * 0.9, -1.2, 1.8) - camShiftPunch * 0.35
 		local height = (cameraMode == 2) and 5.1 or 6.9
 
-		local targetSwing = math.clamp(driftSlipRad * 0.52, -0.44, 0.44)
+		-- Geri tusu birakilsa bile arac geri akiyorsa (fwdSpeedState < -1.2) kamera otomatik onde dursun!
+		local targetRev = (fwdSpeedState < -1.2) and 1 or ((fwdSpeedState > 1.5) and 0 or camReverseBlend)
+		camReverseBlend += (targetRev - camReverseBlend) * math.min(1, dt * (targetRev > 0.5 and 5.0 or 5.5))
+
+		local targetSwing = math.clamp(driftSlipRad * 0.52, -0.44, 0.44) * (1 - camReverseBlend)
 		camDriftSwing += (targetSwing - camDriftSwing) * math.min(1, dt * 5.5)
 
-		local baseDir = (speed > 10 and moveDir3D.Magnitude > 0.1) and moveDir3D.Unit or forward
+		local baseDir = (speed > 10 and moveDir3D.Magnitude > 0.1 and camReverseBlend < 0.25) and moveDir3D.Unit or forward
 		local blendedDir = (baseDir * 0.68 + forward * 0.32)
 		blendedDir = (blendedDir.Magnitude < 0.05) and forward or blendedDir.Unit
+
+		-- Geri viteste / geri kayarken kamerayi aracin yanindan yumusakca ONUNE dondur (180 deg)
+		if camReverseBlend > 0.005 then
+			local revAng = math.pi * camReverseBlend
+			local cA = math.cos(revAng)
+			local sA = math.sin(revAng)
+			blendedDir = Vector3.new(
+				blendedDir.X * cA - blendedDir.Z * sA,
+				blendedDir.Y,
+				blendedDir.X * sA + blendedDir.Z * cA
+			).Unit
+		end
 
 		local rightVec = blendedDir:Cross(Vector3.new(0, 1, 0))
 		rightVec = (rightVec.Magnitude > 0.05) and rightVec.Unit or Vector3.new(1, 0, 0)
@@ -1609,8 +1629,9 @@ function DriftController.init()
 				gearHoldTimer = 0
 			elseif currentGear >= 1 then
 				local gearMaxSpdNow = getGearTopSpeed(stats.topSpeed, currentGear) * speedBoostMult
-				local upshiftSpeedGate = driftActiveState and (gearMaxSpdNow * 0.95) or (gearMaxSpdNow * 0.91)
-				local reqHold = 0.72 + math.min(currentGear - 1, 14) * 0.20
+				-- Drift atarken vites yukseltme artik kilitlenmez (0.82 ile akici power-shift!)
+				local upshiftSpeedGate = driftActiveState and (gearMaxSpdNow * 0.82) or (gearMaxSpdNow * 0.90)
+				local reqHold = driftActiveState and (0.52 + math.min(currentGear - 1, 14) * 0.14) or (0.72 + math.min(currentGear - 1, 14) * 0.20)
 				if (not overlapCutActive) and gearHoldTimer >= reqHold and (absSpeed >= upshiftSpeedGate or rpmRaw >= effShiftRpmNow) and inThrot > 0.20 then
 					beginGearShift(currentGear + 1)
 				elseif currentGear > 1 and gearHoldTimer >= 0.45 then
@@ -1746,10 +1767,21 @@ function DriftController.init()
 			* ((surgeActive and 1.48) or (nitroActive and 1.38) or 1.0)
 
 		local maxSpd = stats.topSpeed * speedBoostMult
-		-- Porsche PCCB Karbon-Seramik Fren Gucu
-		local ceramicBrakeDecel = 155 + (stats.braking or 70) * 2.05
-
+		-- Her aracin modeline ve fiyatina gore GERCEKCI, KADEMELI fren sistemi!
+		-- Ucuz/klasik modeller (356: 38, 944: 42) daha uzun mesafede ve yumusak durur; PCCB/hiper modeller (GT3 RS: 96, 918: 99) keskin tutar!
+		local brakeRating = math.clamp(stats.braking or 55, 32, 100)
 		local brakeCommand = (currentGear == -1 and not ecu.manualTransmission) and inThrot or inBrake
+		local wantsBraking = (sDown and not wDown and currentGear >= 1) or (currentGear == -1 and fwdSpeedState > 0.5)
+		local pedalTarget = wantsBraking and math.max(0.45, brakeCommand) or 0
+		local rampRate = wantsBraking and (3.2 + (brakeRating / 100) * 3.6) or 9.5
+		brakePressure += (pedalTarget - brakePressure) * math.min(1, safeDt * rampRate)
+		brakePressure = math.clamp(brakePressure, 0, 1)
+
+		local highSpeedFade = (brakeRating < 62 and absSpeed > 95) and math.clamp(1 - ((absSpeed - 95) / 260) * (1 - brakeRating / 72), 0.68, 1.0) or 1.0
+		local absPulse = (brakePressure > 0.85 and absSpeed > 24) and (0.94 + math.sin(os.clock() * 44) * 0.06) or 1.0
+		local aeroBrakeAssist = (absSpeed / 160) * 18
+		local realBrakeDecel = (38 + brakeRating * 0.92 + aeroBrakeAssist) * highSpeedFade * absPulse * math.max(0.32, brakePressure)
+
 		local brakeToDrift = (sDown and not wDown and brakeHoldTimer < 0.24 and currentGear >= 1 and math.abs(rawSteer) > 0.36 and fwdSpeedState > 38)
 
 		local wheelSpinRatio = 0
@@ -1769,33 +1801,32 @@ function DriftController.init()
 			fwdSpeedState *= math.max(0, 1 - 3.6 * safeDt)
 		elseif currentGear == -1 then
 			if fwdSpeedState > 0.5 then
-				local activeBrakeInput = math.max(inBrake, inThrot, 0.72)
-				fwdSpeedState = math.max(0, fwdSpeedState - ceramicBrakeDecel * 1.08 * activeBrakeInput * safeDt)
+				fwdSpeedState = math.max(0, fwdSpeedState - realBrakeDecel * 1.04 * safeDt)
 			else
 				local revThrot = ecu.manualTransmission and inThrot or inBrake
 				local revStopBrake = ecu.manualTransmission and inBrake or inThrot
 				if revStopBrake > 0.05 and fwdSpeedState < -0.5 then
-					fwdSpeedState = math.min(0, fwdSpeedState + ceramicBrakeDecel * revStopBrake * safeDt)
+					fwdSpeedState = math.min(0, fwdSpeedState + realBrakeDecel * revStopBrake * safeDt)
 				elseif revThrot > 0.05 then
 					fwdSpeedState = math.max(-52, fwdSpeedState - (stats.accel * 0.68 + 16) * revThrot * safeDt)
 				else
-					fwdSpeedState *= math.max(0, 1 - 2.4 * safeDt)
+					fwdSpeedState *= math.max(0, 1 - 1.9 * safeDt)
 				end
 			end
 		else
 			-- ILERI VITESLER (1 .. SINIRSIZ! Araba hizlanabildigi kadar hizlanir!)
 			if fwdSpeedState < -0.5 and (gThrot > 0.05 or brakeCommand > 0.05) then
-				fwdSpeedState = math.min(0, fwdSpeedState + ceramicBrakeDecel * safeDt)
+				fwdSpeedState = math.min(0, fwdSpeedState + realBrakeDecel * safeDt)
 			elseif sDown and not wDown then
 				if brakeToDrift then
-					fwdSpeedState = math.max(28, fwdSpeedState - ceramicBrakeDecel * 0.45 * safeDt)
+					fwdSpeedState = math.max(24, fwdSpeedState - realBrakeDecel * 0.46 * safeDt)
 				else
-					fwdSpeedState = math.max(0, fwdSpeedState - ceramicBrakeDecel * math.max(0.75, brakeCommand) * safeDt)
+					fwdSpeedState = math.max(0, fwdSpeedState - realBrakeDecel * safeDt)
 				end
 			else
 				if gThrot > 0.06 and not playerClutchHeld then
-					-- Yapay maxSpd tavani KALDIRILDI; her vites daha yuksek hiz acar!
-					local driftCap = driftActiveState and (gearTopSpeed * 0.94) or gearTopSpeed
+					-- Yapay maxSpd tavani KALDIRILDI; drift atarken de vitesin ust sinirina kadar hizlanip vites yukseltir!
+					local driftCap = gearTopSpeed
 					if fwdSpeedState < driftCap then
 						-- Cok yuksek hizlarda giderek artan gercekci hava direnci (aero drag)
 						local gentleAero = 1 / (1 + (absSpeed / math.max(140, maxSpd * 1.15)) ^ 1.8)
@@ -1819,8 +1850,8 @@ function DriftController.init()
 		end
 
 		if handbrake and fwdSpeedState > 10 then
-			-- Space El Freni: Drift baslatir ve gaz kesikken arka tekerleri kilitleyerek yavaslatir
-			local hbDecel = (gThrot > 0.25) and (stats.accel * 0.35) or (ceramicBrakeDecel * 0.52)
+			-- Space El Freni: Drift baslatir ve gaz kesikken arka tekerleri kademeli yavaslatir
+			local hbDecel = (gThrot > 0.25) and (stats.accel * 0.35) or (realBrakeDecel * 0.62)
 			fwdSpeedState = math.max(0, fwdSpeedState - hbDecel * safeDt)
 		end
 

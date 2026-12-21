@@ -25,6 +25,7 @@ export type CarStats = {
 	driftSlip: number,      -- Araca ozel drift orani (0.38 GT3 RS Pist Tutusu .. 0.84 RWB Sov Drifti)
 	turnRate: number,       -- Direksiyon cevikligi
 	handbrakePower: number, -- El freni / Clutch-kick arka koparma gucu
+	braking: number?,       -- Modele ve fiyata gore gercekci fren gucu (38 klasik celik .. 99 PCCB/hibrit)
 }
 
 export type CarDef = {
@@ -72,7 +73,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(24, 26, 32),
 		taillightStyle = "classic_strip",
 		description = "Pop-up farli, tek turbolu 50:50 transaxle baslangic Porsche coupe.",
-		stats = { topSpeed = 104, accel = 58, driftSlip = 0.58, turnRate = 2.15, handbrakePower = 1.18 },
+		stats = { topSpeed = 104, accel = 58, driftSlip = 0.58, turnRate = 2.15, handbrakePower = 1.18, braking = 42 },
 		engine = { soundFamily = "front_v8_transaxle", shiftType = "ManualH", idleRPM = 900, peakTorqueRPM = 3800, shiftRPM = 6300, redline = 6800, idleTorque = 210, peakTorque = 330, redlineTorque = 250, vvlTorque = 0, vvlRPM = 5000, turboCount = 1, maxBoostBar = 0.95 },
 	},
 	{
@@ -93,7 +94,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(168, 28, 42),
 		taillightStyle = "dual",
 		description = "Tuy kadar hafif hava sogutmali Speedster Outlaw; virajlarda kivrak yanlar.",
-		stats = { topSpeed = 108, accel = 62, driftSlip = 0.72, turnRate = 2.32, handbrakePower = 1.26 },
+		stats = { topSpeed = 108, accel = 62, driftSlip = 0.72, turnRate = 2.32, handbrakePower = 1.26, braking = 38 },
 		engine = { soundFamily = "aircooled_flat6", shiftType = "ManualH", idleRPM = 950, peakTorqueRPM = 4600, shiftRPM = 6800, redline = 7300, idleTorque = 195, peakTorque = 310, redlineTorque = 265, vvlTorque = 25, vvlRPM = 5200, turboCount = 0, maxBoostBar = 0 },
 	},
 	{
@@ -114,7 +115,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(22, 24, 30),
 		taillightStyle = "bar",
 		description = "9.000 devirlik atmosferik GT3 motorlu acik tavan Spyder RS!",
-		stats = { topSpeed = 116, accel = 66, driftSlip = 0.48, turnRate = 2.34, handbrakePower = 1.14 },
+		stats = { topSpeed = 116, accel = 66, driftSlip = 0.48, turnRate = 2.34, handbrakePower = 1.14, braking = 52 },
 		engine = { soundFamily = "gt3_flat6", shiftType = "PDK", idleRPM = 950, peakTorqueRPM = 6200, shiftRPM = 8500, redline = 9000, idleTorque = 225, peakTorque = 365, redlineTorque = 340, vvlTorque = 55, vvlRPM = 5800, turboCount = 0, maxBoostBar = 0 },
 	},
 	{
@@ -135,7 +136,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(215, 222, 235),
 		taillightStyle = "bar",
 		description = "4.0L cift turbolu V8 spor fastback; yuksek torkla uzun yanlar.",
-		stats = { topSpeed = 120, accel = 68, driftSlip = 0.62, turnRate = 2.08, handbrakePower = 1.22 },
+		stats = { topSpeed = 120, accel = 68, driftSlip = 0.62, turnRate = 2.08, handbrakePower = 1.22, braking = 50 },
 		engine = { soundFamily = "front_v8_transaxle", shiftType = "PDK", idleRPM = 850, peakTorqueRPM = 3400, shiftRPM = 6500, redline = 7000, idleTorque = 280, peakTorque = 460, redlineTorque = 360, vvlTorque = 0, vvlRPM = 5000, turboCount = 2, maxBoostBar = 1.25 },
 	},
 	{
@@ -156,7 +157,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(20, 22, 28),
 		taillightStyle = "bar",
 		description = "9.000 RPM ciglik atan orta motorlu pist silahi ve simsek hizinda PDK!",
-		stats = { topSpeed = 126, accel = 72, driftSlip = 0.42, turnRate = 2.40, handbrakePower = 1.12 },
+		stats = { topSpeed = 126, accel = 72, driftSlip = 0.42, turnRate = 2.40, handbrakePower = 1.12, braking = 64 },
 		engine = { soundFamily = "gt3_flat6", shiftType = "PDK", idleRPM = 950, peakTorqueRPM = 6250, shiftRPM = 8550, redline = 9000, idleTorque = 230, peakTorque = 385, redlineTorque = 360, vvlTorque = 65, vvlRPM = 5800, turboCount = 0, maxBoostBar = 0 },
 	},
 	{
@@ -177,7 +178,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(215, 175, 68),
 		taillightStyle = "classic_strip",
 		description = "Hava sogutmali dev tek turbo 930! 3.500 devirde turbo dolunca arkayi koparir!",
-		stats = { topSpeed = 128, accel = 74, driftSlip = 0.78, turnRate = 2.22, handbrakePower = 1.34 },
+		stats = { topSpeed = 128, accel = 74, driftSlip = 0.78, turnRate = 2.22, handbrakePower = 1.34, braking = 48 },
 		engine = { soundFamily = "aircooled_flat6", shiftType = "ManualH", idleRPM = 950, peakTorqueRPM = 4300, shiftRPM = 6700, redline = 7200, idleTorque = 220, peakTorque = 425, redlineTorque = 335, vvlTorque = 0, vvlRPM = 5000, turboCount = 1, maxBoostBar = 1.35 },
 	},
 	{
@@ -198,7 +199,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(20, 22, 26),
 		taillightStyle = "classic_strip",
 		description = "Saf atmosferik 3.6L hava sogutmali Flat-6 sesi ve mekanik vites gecisleri.",
-		stats = { topSpeed = 131, accel = 75, driftSlip = 0.66, turnRate = 2.28, handbrakePower = 1.24 },
+		stats = { topSpeed = 131, accel = 75, driftSlip = 0.66, turnRate = 2.28, handbrakePower = 1.24, braking = 58 },
 		engine = { soundFamily = "aircooled_flat6", shiftType = "ManualH", idleRPM = 950, peakTorqueRPM = 5100, shiftRPM = 7100, redline = 7600, idleTorque = 225, peakTorque = 370, redlineTorque = 330, vvlTorque = 45, vvlRPM = 5200, turboCount = 0, maxBoostBar = 0 },
 	},
 	{
@@ -219,7 +220,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(242, 198, 68),
 		taillightStyle = "classic_strip",
 		description = "Formula Drift ayarina cevrilmis turbolu RWB 964! En genis acili duman makinasi.",
-		stats = { topSpeed = 134, accel = 78, driftSlip = 0.84, turnRate = 2.30, handbrakePower = 1.38 },
+		stats = { topSpeed = 134, accel = 78, driftSlip = 0.84, turnRate = 2.30, handbrakePower = 1.38, braking = 62 },
 		engine = { soundFamily = "aircooled_flat6", shiftType = "ManualH", idleRPM = 1050, peakTorqueRPM = 4500, shiftRPM = 7200, redline = 7700, idleTorque = 240, peakTorque = 465, redlineTorque = 390, vvlTorque = 40, vvlRPM = 5000, turboCount = 1, maxBoostBar = 1.45 },
 	},
 	{
@@ -240,7 +241,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(18, 20, 26),
 		taillightStyle = "classic_strip",
 		description = "600 HP cift turbolu hava sogutmali GT2 Evo; 3. ve 4. viteste bile patinaj ceker!",
-		stats = { topSpeed = 140, accel = 82, driftSlip = 0.76, turnRate = 2.30, handbrakePower = 1.34 },
+		stats = { topSpeed = 140, accel = 82, driftSlip = 0.76, turnRate = 2.30, handbrakePower = 1.34, braking = 70 },
 		engine = { soundFamily = "aircooled_flat6", shiftType = "ManualH", idleRPM = 1050, peakTorqueRPM = 4600, shiftRPM = 7200, redline = 7700, idleTorque = 260, peakTorque = 520, redlineTorque = 435, vvlTorque = 35, vvlRPM = 5100, turboCount = 2, maxBoostBar = 1.60 },
 	},
 	{
@@ -261,7 +262,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(238, 242, 250),
 		taillightStyle = "bar",
 		description = "Kisa oranli ralli PDK sanzimani ve cift turbo torkuyla her virajda ralli yanlamasi.",
-		stats = { topSpeed = 136, accel = 85, driftSlip = 0.76, turnRate = 2.34, handbrakePower = 1.34 },
+		stats = { topSpeed = 136, accel = 85, driftSlip = 0.76, turnRate = 2.34, handbrakePower = 1.34, braking = 68 },
 		engine = { soundFamily = "turbo_modern", shiftType = "PDK", idleRPM = 900, peakTorqueRPM = 3600, shiftRPM = 6900, redline = 7500, idleTorque = 290, peakTorque = 510, redlineTorque = 430, vvlTorque = 30, vvlRPM = 5200, turboCount = 2, maxBoostBar = 1.45 },
 	},
 	{
@@ -282,7 +283,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(0, 238, 255),
 		taillightStyle = "bar",
 		description = "1.034 HP anlik elektrikli firlama ivmesi ve kesintisiz guc akisi.",
-		stats = { topSpeed = 145, accel = 94, driftSlip = 0.56, turnRate = 2.30, handbrakePower = 1.22 },
+		stats = { topSpeed = 145, accel = 94, driftSlip = 0.56, turnRate = 2.30, handbrakePower = 1.22, braking = 80 },
 		engine = { soundFamily = "taycan_ev", shiftType = "PDK", idleRPM = 1000, peakTorqueRPM = 2800, shiftRPM = 7400, redline = 8000, idleTorque = 480, peakTorque = 620, redlineTorque = 480, vvlTorque = 0, vvlRPM = 4000, turboCount = 0, maxBoostBar = 0 },
 	},
 	{
@@ -303,7 +304,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(18, 20, 26),
 		taillightStyle = "bar",
 		description = "650 HP 3.8L Twin-Turbo Boxer-6 ve mermi gibi PDK vites gecisleri!",
-		stats = { topSpeed = 148, accel = 90, driftSlip = 0.54, turnRate = 2.34, handbrakePower = 1.20 },
+		stats = { topSpeed = 148, accel = 90, driftSlip = 0.54, turnRate = 2.34, handbrakePower = 1.20, braking = 84 },
 		engine = { soundFamily = "turbo_modern", shiftType = "PDK", idleRPM = 880, peakTorqueRPM = 3500, shiftRPM = 6950, redline = 7400, idleTorque = 310, peakTorque = 590, redlineTorque = 485, vvlTorque = 35, vvlRPM = 5200, turboCount = 2, maxBoostBar = 1.65 },
 	},
 	{
@@ -324,7 +325,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(212, 36, 56),
 		taillightStyle = "classic_strip",
 		description = "Sekansiyel cift turbolu Group B efsanesi; ust devirde ikinci turbo patlamasi!",
-		stats = { topSpeed = 152, accel = 91, driftSlip = 0.62, turnRate = 2.35, handbrakePower = 1.26 },
+		stats = { topSpeed = 152, accel = 91, driftSlip = 0.62, turnRate = 2.35, handbrakePower = 1.26, braking = 78 },
 		engine = { soundFamily = "aircooled_flat6", shiftType = "ManualH", idleRPM = 1000, peakTorqueRPM = 5000, shiftRPM = 7400, redline = 7900, idleTorque = 250, peakTorque = 560, redlineTorque = 495, vvlTorque = 75, vvlRPM = 5300, turboCount = 2, maxBoostBar = 1.70 },
 	},
 	{
@@ -345,7 +346,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(235, 38, 56),
 		taillightStyle = "bar",
 		description = "Gercek 992 GT3 RS 9.000 RPM Flat-6 cigligi ve bicak gibi PDK vites tokatlamasi!",
-		stats = { topSpeed = 155, accel = 93, driftSlip = 0.38, turnRate = 2.48, handbrakePower = 1.14 },
+		stats = { topSpeed = 155, accel = 93, driftSlip = 0.38, turnRate = 2.48, handbrakePower = 1.14, braking = 96 },
 		engine = { soundFamily = "gt3_flat6", shiftType = "PDK", idleRPM = 1000, peakTorqueRPM = 6350, shiftRPM = 8650, redline = 9000, idleTorque = 265, peakTorque = 495, redlineTorque = 475, vvlTorque = 95, vvlRPM = 5900, turboCount = 0, maxBoostBar = 0 },
 	},
 	{
@@ -366,7 +367,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(22, 24, 30),
 		taillightStyle = "dual",
 		description = "45 Kupa odulu! Gercek Formula 1 kokenli 5.7L V10 senfonisi ve seramik debriyaj!",
-		stats = { topSpeed = 160, accel = 96, driftSlip = 0.70, turnRate = 2.38, handbrakePower = 1.34 },
+		stats = { topSpeed = 160, accel = 96, driftSlip = 0.70, turnRate = 2.38, handbrakePower = 1.34, braking = 90 },
 		engine = { soundFamily = "v10_carrera_gt", shiftType = "ManualH", idleRPM = 1050, peakTorqueRPM = 5800, shiftRPM = 8150, redline = 8500, idleTorque = 295, peakTorque = 580, redlineTorque = 545, vvlTorque = 110, vvlRPM = 5700, turboCount = 0, maxBoostBar = 0 },
 	},
 	{
@@ -387,7 +388,7 @@ CarCatalog.LIST = {
 		accentColor = Color3.fromRGB(0, 245, 255),
 		taillightStyle = "bar",
 		description = "Sezon 1 Pass odulu! 887 HP 4.6L Le Mans V8 + Hibrit tork ve 9.000 RPM ustten egzoz!",
-		stats = { topSpeed = 168, accel = 102, driftSlip = 0.50, turnRate = 2.46, handbrakePower = 1.22 },
+		stats = { topSpeed = 168, accel = 102, driftSlip = 0.50, turnRate = 2.46, handbrakePower = 1.22, braking = 99 },
 		engine = { soundFamily = "v10_carrera_gt", shiftType = "PDK", idleRPM = 1050, peakTorqueRPM = 5600, shiftRPM = 8750, redline = 9150, idleTorque = 380, peakTorque = 680, redlineTorque = 635, vvlTorque = 120, vvlRPM = 5800, turboCount = 0, maxBoostBar = 0 },
 	},
 }
