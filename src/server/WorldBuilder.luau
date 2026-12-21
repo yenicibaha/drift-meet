@@ -118,42 +118,9 @@ local function setupBlurLighting(clockTime: number, accentCol: Color3)
 	end
 end
 
--- Pist Ustunden Gecen Neon Aydinlatma Kemeri (Beyaz ampul yerine renkli neon + yumusak sabit neon isik!)
-local function buildTrackNeonArch(pos: Vector3, fwdDir: Vector3, rightDir: Vector3, halfWidth: number, archColor: Color3, parent: Instance)
-	local span = math.clamp(halfWidth * 1.92, 46, 68)
-	local archHeight = 20
-	local segCF = CFrame.fromMatrix(pos, rightDir, Vector3.new(0, 1, 0), -fwdDir)
-
-	for _, side in ipairs({ -1, 1 }) do
-		local x = side * (span * 0.5)
-		local col = makeBlock("NeonArchPillar", Vector3.new(1.0, archHeight, 1.0), segCF * CFrame.new(x, archHeight * 0.5, 0), Color3.fromRGB(20, 24, 38), Enum.Material.Metal, parent)
-		col.CanCollide = false
-		col.CastShadow = false
-
-		local tube = makeBlock("NeonArchTube", Vector3.new(0.45, archHeight - 1.5, 0.45), segCF * CFrame.new(x - side * 0.55, archHeight * 0.5, 0), archColor, Enum.Material.Neon, parent)
-		tube.CanCollide = false
-		tube.CastShadow = false
-	end
-
-	local crossBar = makeBlock("NeonArchBar", Vector3.new(span + 1.0, 0.9, 1.0), segCF * CFrame.new(0, archHeight, 0), Color3.fromRGB(20, 24, 38), Enum.Material.Metal, parent)
-	crossBar.CanCollide = false
-	crossBar.CastShadow = false
-
-	local glowBar = makeBlock("NeonArchGlow", Vector3.new(span - 0.6, 0.48, 0.72), segCF * CFrame.new(0, archHeight - 0.58, 0), archColor, Enum.Material.Neon, parent)
-	glowBar.CanCollide = false
-	glowBar.CastShadow = false
-
-	-- Tek merkezli yumusak NEON isik kaynagi (az isik -> arac farlarinda SIFIR titresim!)
-	local pl = Instance.new("PointLight")
-	pl.Color = archColor
-	pl.Brightness = 0.90
-	pl.Range = 72
-	pl.Shadows = false
-	pl.Parent = glowBar
-end
-
--- Pist Boyunca KESINTISIZ Cift Renkli Neon Serit Raylari ve Isaret Direkleri (PointLight yok -> FPS dostu!)
-local function buildTrackNeonGuides(nodes: { RoadNetwork.SplineNode }, clonedTrack: Instance, accentColor: Color3, parent: Instance)
+-- SADECE GERCEK BARIYERLERE monte edilen guclu, kesintisiz NEON isik seritleri!
+-- (Ucan kemer yok, cimlerde duran direk yok — horizontal raycast ile sadece gercek duvar/bariyer yuzeyine takilir!)
+local function buildBarrierNeonLights(nodes: { RoadNetwork.SplineNode }, clonedTrack: Instance, accentColor: Color3, parent: Instance)
 	local secondaryColor = (accentColor.G > 0.6 and accentColor.B > 0.6)
 		and Color3.fromRGB(255, 42, 128)
 		or Color3.fromRGB(0, 238, 255)
@@ -161,9 +128,9 @@ local function buildTrackNeonGuides(nodes: { RoadNetwork.SplineNode }, clonedTra
 	if total < 4 then
 		return
 	end
-	local step = math.max(1, math.floor(total / 72))
-	local leftPts: { Vector3 } = {}
-	local rightPts: { Vector3 } = {}
+	local step = math.max(1, math.floor(total / 100))
+	local leftHits: { Vector3? } = {}
+	local rightHits: { Vector3? } = {}
 	local rp = RaycastParams.new()
 	rp.FilterType = Enum.RaycastFilterType.Include
 	rp.FilterDescendantsInstances = { clonedTrack }
@@ -176,54 +143,63 @@ local function buildTrackNeonGuides(nodes: { RoadNetwork.SplineNode }, clonedTra
 		end
 		fwd = fwd.Unit
 		local right = fwd:Cross(Vector3.new(0, 1, 0)).Unit
-		local edgeOff = math.clamp((nd.halfWidth or 32) * 0.85, 22, 34)
+		local roadPt = nd.pos
+		pcall(function()
+			local rh = workspace:Raycast(nd.pos + Vector3.new(0, 16, 0), Vector3.new(0, -48, 0), rp)
+			if rh and rh.Normal.Y > 0.65 then
+				roadPt = rh.Position
+			end
+		end)
+		local rayOrig = roadPt + Vector3.new(0, 2.2, 0)
+		local maxDist = math.max(60, (nd.halfWidth or 34) + 34)
 		for sideIdx, side in ipairs({ -1, 1 }) do
-			local rawPt = nd.pos + right * (side * edgeOff)
 			local hitPos: Vector3? = nil
 			pcall(function()
-				local hit = workspace:Raycast(rawPt + Vector3.new(0, 18, 0), Vector3.new(0, -56, 0), rp)
-				if hit and hit.Normal.Y > 0.65 then
-					hitPos = hit.Position
+				local h = workspace:Raycast(rayOrig, right * (side * maxDist), rp)
+				if h and h.Instance and h.Instance.CanCollide and h.Normal.Y < 0.55 then
+					hitPos = h.Position + h.Normal * 0.32
 				end
 			end)
-			local finalPt = (hitPos or rawPt) + Vector3.new(0, 0.28, 0)
 			if sideIdx == 1 then
-				table.insert(leftPts, finalPt)
+				table.insert(leftHits, hitPos)
 			else
-				table.insert(rightPts, finalPt)
+				table.insert(rightHits, hitPos)
 			end
 		end
 	end
 
-	local function buildContinuousRibbon(pts: { Vector3 }, col: Color3, sideSign: number)
-		local n = #pts
-		if n < 2 then
-			return
-		end
+	local function emitBarrierStrips(hits: { Vector3? }, col: Color3)
+		local n = #hits
+		local lightIdx = 0
 		for i = 1, n do
-			local p0 = pts[i]
-			local p1 = pts[(i % n) + 1]
-			local span = p1 - p0
-			local len = span.Magnitude
-			-- Asiri uzun sicramalari (kesik dosya vb.) atla ki havada serit olusmasin
-			if len >= 2 and len <= 220 then
-				local mid = (p0 + p1) * 0.5
-				local segCF = CFrame.lookAt(mid, p1)
-				local rail = makeBlock("TrackNeonStrip", Vector3.new(0.88, 0.34, len + 0.6), segCF, col, Enum.Material.Neon, parent)
-				rail.CanCollide = false
-				rail.CastShadow = false
-				rail.Transparency = 0.04
-				if i % 4 == 0 then
-					local pylon = makeBlock("TrackNeonPylon", Vector3.new(0.46, 5.2, 0.46), CFrame.new(p0 + Vector3.new(sideSign * 0.9, 2.6, 0)), col, Enum.Material.Neon, parent)
-					pylon.CanCollide = false
-					pylon.CastShadow = false
+			local p0 = hits[i]
+			local p1 = hits[(i % n) + 1]
+			if p0 and p1 then
+				local span = p1 - p0
+				local len = span.Magnitude
+				if len >= 2 and len <= 95 and math.abs(span.Y) <= 18 then
+					lightIdx += 1
+					local mid = (p0 + p1) * 0.5
+					local segCF = CFrame.lookAt(mid, p1)
+					local bar = makeBlock("BarrierNeonStrip", Vector3.new(0.42, 0.85, len + 0.45), segCF, col, Enum.Material.Neon, parent)
+					bar.CanCollide = false
+					bar.CastShadow = false
+					bar.Transparency = 0
+					if lightIdx % 4 == 0 then
+						local pl = Instance.new("PointLight")
+						pl.Color = col
+						pl.Brightness = 2.6
+						pl.Range = 46
+						pl.Shadows = false
+						pl.Parent = bar
+					end
 				end
 			end
 		end
 	end
 
-	buildContinuousRibbon(leftPts, accentColor, -1)
-	buildContinuousRibbon(rightPts, secondaryColor, 1)
+	emitBarrierStrips(leftHits, accentColor)
+	emitBarrierStrips(rightHits, secondaryColor)
 end
 
 -- 3D BLUR Holografik Porsche Lobi Studyosu (Izole Y=3800 Rakimda)
@@ -512,30 +488,17 @@ function WorldBuilder.buildDailyMap(mapIdOverride: string?)
 	local cpDefs = RoadNetwork.Checkpoints[targetDef.id]
 	local jZones = RoadNetwork.JudgingZones[targetDef.id]
 
-	-- 2) 10 Duvarsiz Sektor Checkpoint'ini Gercek Hazir Asfalt Yuksekligine Raycast ile Oturt + Gece Neon Kuleleri ve Kenar Raylari!
-	local lightFolder = Instance.new("Folder")
-	lightFolder.Name = "TrackLights"
-	lightFolder.Parent = mapFolder
-
-	local altNeonColor = (targetDef.accentColor.G > 0.6 and targetDef.accentColor.B > 0.6)
-		and Color3.fromRGB(255, 42, 128)
-		or Color3.fromRGB(0, 238, 255)
-	for idx, cp in ipairs(cpDefs) do
+	-- 2) 10 Duvarsiz Sektor Checkpoint'ini Gercek Hazir Asfalt Yuksekligine Raycast ile Oturt + SADECE Bariyerlere Guclu Neon Isik!
+	for _, cp in ipairs(cpDefs) do
 		local snapped = snapToPremadeRoad(clonedTrack, cp.pos)
 		cp.pos = snapped
 		buildBlurSectorCheckpoint(cp, snapped, targetDef.accentColor, targetDef.roundLabel, targetDef.name, judgeFolder)
-		local fFlat = Vector3.new(cp.tangent.X, 0, cp.tangent.Z)
-		fFlat = (fFlat.Magnitude > 0.05) and fFlat.Unit or Vector3.new(-1, 0, 0)
-		local rFlat = fFlat:Cross(Vector3.new(0, 1, 0)).Unit
-		local archCol = (idx % 2 == 1) and targetDef.accentColor or altNeonColor
-		buildTrackNeonArch(snapped, fFlat, rFlat, cp.halfWidth or 32, archCol, lightFolder)
 	end
 
-	-- Tum pist boyunca cift renkli performans dostu Neon kenar seritleri & isaret direkleri
 	local neonFolder = Instance.new("Folder")
 	neonFolder.Name = "TrackNeonGuides"
 	neonFolder.Parent = mapFolder
-	buildTrackNeonGuides(nodes, clonedTrack, targetDef.accentColor, neonFolder)
+	buildBarrierNeonLights(nodes, clonedTrack, targetDef.accentColor, neonFolder)
 
 	-- 3) Pist Boyunca 14 Noktaya BLUR 3'lu Neon Holografik Power-Up Seritleri Yerlestir!
 	local rowCount = 14
