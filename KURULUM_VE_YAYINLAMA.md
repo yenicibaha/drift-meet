@@ -39,7 +39,7 @@ Dahili diski doldurmamak için tüm Roblox araçları ve önbellekleri **`/Volum
 | Kamera (4 Mod: NFS Dinamik Drift / Yakın / Kaput / Porsche Kokpit) | `V` | `⚙️ → Kamera (V)` |
 | Canlı ECU & Yol Mıknatısı Ayarı | `T` | `⚙️` Menüsü |
 | BLUR Power-Up Kullan (`SURGE`, `SHUNT`, `BARGE`, `SHIELD`) | `F` / `1` / `2` / `3` / `Sol Alt` | `⚡ BLUR` |
-| **2× Uzun Far** • Korna • Radyo (Hızlı Butonlar hız göstergesinin üstünde!) • Sinyal / 4'lü • Aracı Düzelt | `L` • `G` • `Radyo Butonu` • `Z/X/B` • `H` | `💡 Far / 📯 Korna / 🎵 Radyo` |
+| **2× Uzun Far** • Korna • Radyo (Hızlı Butonlar hız göstergesinin üstünde!) • Sinyal / 4'lü • Aracı Düzelt • Sohbet/Translate Aç-Kapa | `L` • `G` • `Radyo Butonu` • `Z/X/B` • `H` • `💬` | `💡 Far / 📯 Korna / 🎵 Radyo / 💬` |
 
 ### Roblox Studio AI Assistant (`StudioMCP`) Bağlantısı
 `~/.gemini/config/mcp_config.json` içine **`Roblox_Studio`** MCP sunucusu (`/Volumes/Dev/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP`) otomatik eklendi. Canlı bağlanmak için Roblox Studio'da:
