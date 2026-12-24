@@ -1,22 +1,33 @@
-# Drift Meet (Roblox / Rojo 7)
+# Drift Meet
 
 [![DriftMeet CI](https://github.com/yenicibaha/drift-meet/actions/workflows/ci.yml/badge.svg)](https://github.com/yenicibaha/drift-meet/actions/workflows/ci.yml)
 
-Blur × Porsche temalı gece neon drift ve yarış oyunu.
+A multiplayer night drift and racing game for Roblox, written in about 14,000 lines of Luau and built with [Rojo 7](https://rojo.space).
 
-## Özellikler
-- **Bariyer Neonları & Yükleme Ekranı:** 10 pistin tamamında (`IstanbulPark`, `Interlagos`, `TheThermalClub`, `RedBullRing`, `NurburgringGP`, `UtahMotorsports`, `CircuitoDeJerez`, `SuzukaCircuit`, **`EbisuDriftArena`**, **`TougeDriftPass`**) yalnızca gerçek yol bariyerlerine oturan güçlü neon ışık şeritleri; ışıklar/dokular yüklenmeden açılmayan animasyonlu yükleme ekranı (`ContentProvider:PreloadAsync`); lobide sürekli dönen ve serbestçe zoom yapılabilen (`➕/➖`, tekerlek, pinch) 3D showroom.
-- **16 Tamamen Farklı Araç Modeli + LED Fener Far + Stop Işığı + Neon Alt LED:** Her Porsche modeli kendi özgün gövde, far, kanat ve egzoz anatomisiyle görünür; burunda sabit çift odaklanmış LED fener farı (`Angle = 46`, `Brightness = 3.4`), frende parlayan kırmızı arka `SpotLight` stop ışığı (`0.65 → 3.4`), 4 taraflı alt neon LED şerit + yere yansıyan `SurfaceLight`.
-- **Gerçekçi Yay-Sönümleyici Drift, Çarpma & Fren Fiziği:** Hafif açılarla (`az az`) yanlama, karşı açıya geri tepme (`~22%` whip-back recoil), driftte hafif ivmelenme direnci (`%12..%28`), gaz bırakıldığında akıcı süzülme, modele/fiyata göre frenleme (`38..99`), drift atarken vites yükseltme, duvara çarpmada **anında hız sıfırlama + etki-tepki geri savrulma + kıvılcım/ses efekti**, sınırsız vites (`1..∞`, her viteste `%5` max devir düşüşü) ve geri giderken otomatik ön kamera.
-- **Çok Oyunculu & Çocuk Dostu UX:** 24 slotlu başlangıç gridi, çarpışmasızlık + iç içe geçmede devir kesici ve rastgele asimetrik yavaşlatma, varsayılan gizli aç/kapa (`💬`) Chat/Auto-Translate, canlı ilk drift ödülü (`VehicleService.applyLiveMod`), hızlı `💡 Far • 📯 Korna • 🎵 Radyo` çubuğu.
+## Highlights
 
-## Doğrulama & Derleme
+- **10 tracks and 16 cars.** Each car has its own body, lights, wing and exhaust, plus its own braking and price.
+- **Custom drift physics.** A spring-damper model with counter-steer recoil, slide resistance and wall impacts that throw the car back.
+- **Races for up to 24 players.** Includes a starting grid and handling for cars that overlap.
+- **Preloaded maps.** The loading screen stays up until lights and textures are ready.
+- **CI on every push.** The project structure is verified and every Luau file is compiled.
+
+## Build
+
 ```bash
-python3 tools/verify_project.py        # Tam yerel kontrol (binary + tüm asset'ler)
-python3 tools/verify_project.py --ci   # GitHub Actions CI kontrolü
+python3 tools/verify_project.py --ci
 rojo build default.project.json -o DriftMeet.rbxl
 ```
 
-## Not
-- `assets/PremadeMaps/*.rbxmx` büyük üçüncü taraf pist dosyaları (295 MB) repo boyutunu küçük tutmak için `.gitignore` kapsamındadır.
-- Ayrıntılar için [KURULUM_VE_YAYINLAMA.md](KURULUM_VE_YAYINLAMA.md) dosyasına bakın.
+The large third-party track files (295 MB) are not in the repository, so a fresh clone does not include every map. Setup notes in Turkish are in [KURULUM_VE_YAYINLAMA.md](KURULUM_VE_YAYINLAMA.md).
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src/server` | Server code |
+| `src/client` | Client code |
+| `src/shared` | Code used by both |
+| `tools` | Track building, asset baking and verification |
+
+A fan project. Car and track names belong to their owners.
